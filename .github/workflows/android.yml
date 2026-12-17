@@ -6,16 +6,16 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: apk
+concurrency: { group: apk, cancel-in-progress: true }
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         with: { path: ~/ks, key: astra-signing-v1 }
-      - name: Build, sign, try on emulator
+      - name: Build and sign
         run: |
           mkdir -p out; set +e
           ( set -ex
@@ -34,12 +34,23 @@ jobs:
             $BT/apksigner verify -v --print-certs ../out/astra-monitor.apk
             $BT/aapt2 dump badging ../out/astra-monitor.apk
           ) > out/build.txt 2>&1; echo "BUILD EXIT $?" >> out/build.txt
-          [ -f out/astra-monitor.apk ] && ( set -x
+          exit 0
+      - name: Publish to branch apk
+        run: |
+          cd out; git init -q -b apk; git add -A; git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Збірка $GITHUB_RUN_NUMBER"
+          git push -qf https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY apk
+      - name: Try on emulator
+        timeout-minutes: 12
+        continue-on-error: true
+        run: |
+          [ -f out/astra-monitor.apk ] || exit 0
+          cat > /tmp/emu.sh <<'SH'
+          set -x
             echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
             S=$ANDROID_HOME/cmdline-tools/latest/bin; A=$ANDROID_HOME/platform-tools/adb
             yes | $S/sdkmanager --licenses >/dev/null; $S/sdkmanager --install emulator platform-tools 'system-images;android-34;google_apis;x86_64' | tail -1
             echo no | $S/avdmanager create avd -n t -k 'system-images;android-34;google_apis;x86_64' -d pixel_5
-            $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect >/dev/null 2>&1 &
+            $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect </dev/null >/dev/null 2>&1 &
             P=pl.laz94.astra
             timeout 300 $A wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 10
             $A install -g out/astra-monitor.apk; $A logcat -c
@@ -48,9 +59,12 @@ jobs:
             $A shell input keyevent HOME; sleep 4; $A shell cmd statusbar expand-notifications; sleep 3; $A exec-out screencap -p > out/2.png
             $A shell cmd statusbar collapse; $A shell am start -W -n $P/.Main; sleep 3; $A shell input keyevent BACK; sleep 2
             $A shell pidof $P; $A logcat -d -s AndroidRuntime:E Astra:V chromium:E ActivityManager:W | tail -80
-          ) > out/emulator.txt 2>&1
-          exit 0
-      - name: Publish to branch apk
+          SH
+          sed -i 's/^            //' /tmp/emu.sh
+          timeout -k 10 660 bash /tmp/emu.sh > out/emulator.txt 2>&1 || true
+          pkill -f emulator || true
+      - name: Publish emulator check
+        if: always()
         run: |
-          cd out; git init -q -b apk; git add -A; git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Збірка $GITHUB_RUN_NUMBER"
+          cd out; git add -A; git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Перевірка $GITHUB_RUN_NUMBER" || exit 0
           git push -qf https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY apk
