@@ -199,7 +199,7 @@ const serialOk=()=>{if(!navigator.serial)return false;const p=document.permissio
 const knownPorts=async()=>{try{return(await navigator.serial.getPorts()).filter(p=>{const u=p.getInfo?.().bluetoothServiceClassId;return u==null||String(u).toLowerCase()===SPP||u===0x1101})}catch{return[]}};
 async function openSPP(pickNew){
  let p=pickNew?null:(await knownPorts())[0];
- if(!p)p=await navigator.serial.requestPort({allowedBluetoothServiceClassIds:[SPP],filters:[{bluetoothServiceClassId:SPP}]});
+ if(!p)p=await navigator.serial.requestPort(pickNew==='any'?{allowedBluetoothServiceClassIds:[SPP]}:{allowedBluetoothServiceClassIds:[SPP],filters:[{bluetoothServiceClassId:SPP}]});
  status('off','Підключаюсь…','З\'єднуюсь з адаптером');
  for(let n=0;;n++){try{await p.open({baudRate:38400,bufferSize:4096});break}catch(e){if(e.name==='InvalidStateError'&&p.readable)break;if(n>=2)throw Error('Адаптер не відкрився. Закрий Car Scanner і OPL Monitor, перевір, що V-LINK спарений у налаштуваннях Bluetooth, і що він вставлений у роз\'єм.');await sleep(900)}}
  const wr=p.writable.getWriter(),rd=p.readable.getReader();let shut=false;
@@ -221,7 +221,7 @@ async function ask(code,ms){const r=await raw(/^01/.test(code)&&!/^01(7C|78|00|2
  for(const x of parse(r))if(x.b[0]===m&&x.b.slice(1,k).map(h=>h.toString(16).padStart(2,'0')).join('').toUpperCase()===want&&x.b.length>k)return x.b.slice(k);return null}
 async function connect(kind){
  closeSh();try{ac=new(window.AudioContext||webkitAudioContext)()}catch{}
- try{status('off','Підключаюсь…','Обери адаптер у списку');link=await(kind==='spp'||kind==='new'?openSPP(kind==='new'):openBLE(kind==='all'))}catch(e){link=null;status();if(e.name==='NotFoundError')return toast('Адаптер не вибрано');if(e.name==='SecurityError')return blocked();return sheet(`<h1>Не вдалося підключитись</h1><p>${esc(e.message)}</p><button class="btn pri w" data-x>Зрозуміло</button>`)}
+ try{status('off','Підключаюсь…','Обери адаптер у списку');link=await(kind==='spp'||kind==='new'||kind==='any'?openSPP(kind==='any'?'any':kind==='new'):openBLE(kind==='all'))}catch(e){link=null;status();if(e.name==='NotFoundError')return /^(spp|new|any)$/.test(kind)?noPort():toast('Адаптер не вибрано');if(e.name==='SecurityError')return blocked();return sheet(`<h1>Не вдалося підключитись</h1><p>${esc(e.message)}</p><button class="btn pri w" data-x>Зрозуміло</button>`)}
  try{
   status('off','Адаптер знайдено','Запускаю обмін з авто');
   await excl(async()=>{
@@ -405,6 +405,7 @@ function status(c,a,b){const d={demo:['','Підключити адаптер','
 $('pill').onclick=()=>$('conBtn').click();
 $('conBtn').onclick=()=>{if(mode==='on'){const l=link;lost();try{l?.close()}catch{}return}
  conSheet()};
+const noPort=()=>{sheet(`<h1>V-LINK не було у списку?</h1><p>Найчастіше Chrome бракує дозволу, про який він сам не питає.</p><ol style="padding-left:20px;margin:12px 0;line-height:1.6"><li>Налаштування телефона → Програми → Chrome → Дозволи → <b>Пристрої поблизу</b> → Дозволити.</li><li>Налаштування → Bluetooth: V-LINK має бути серед <b>спарених</b>. Якщо ні, спар, PIN 1234 або 0000.</li><li>Повністю закрий Chrome і відкрий знову.</li></ol><button class="btn pri w" id="nA">Спробувати ще раз</button><button class="btn w" id="nB2">Шукати без фільтра</button><button class="btn w" data-x>Закрити</button>`);$('nA').onclick=()=>connect('new');$('nB2').onclick=()=>connect('any')};
 const blocked=()=>sheet(`<h1>Тут Bluetooth закритий</h1><p>Сторінка всередині Claude не має доступу до адаптера. Це обмеження браузера, з адаптером усе гаразд.</p><p>Відкрий додаток у <b>Chrome на Android</b> за його власною адресою, а тут можна дивитись демо.</p><button class="btn pri w" data-x>Зрозуміло</button>`);
 async function conSheet(){const spp=serialOk(),and=/Android/.test(navigator.userAgent),ble=!!navigator.bluetooth;
  if(!spp&&navigator.serial)return blocked();
