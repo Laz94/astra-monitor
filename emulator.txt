@@ -1,0 +1,210 @@
++ echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'
++ sudo tee /etc/udev/rules.d/99-kvm.rules
+KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"
++ sudo udevadm control --reload-rules
++ sudo udevadm trigger --name-match=kvm
++ sudo chmod 666 /dev/kvm
++ ls -l /dev/kvm
+crw-rw-rw- 1 root kvm 10, 232 Dec 17 20:23 /dev/kvm
++ export ANDROID_AVD_HOME=/home/runner/avd
++ ANDROID_AVD_HOME=/home/runner/avd
++ mkdir -p /home/runner/avd
++ S=/usr/local/lib/android/sdk/cmdline-tools/latest/bin
++ A=/usr/local/lib/android/sdk/platform-tools/adb
++ yes
++ /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses
+yes: standard output: Broken pipe
++ /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --install emulator platform-tools 'system-images;android-34;default;x86_64'
++ tail -1
+
++ echo no
++ /usr/local/lib/android/sdk/cmdline-tools/latest/bin/avdmanager create avd -n t -k 'system-images;android-34;default;x86_64' -d pixel_5
+Loading local repository...                                                     [=========                              ] 25% Loading local repository...       Auto-selecting single ABI x86_64
++ sleep 20
++ /usr/local/lib/android/sdk/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader -feature -Vulkan,-GLDirectMem -memory 4096 -cores 2 -no-snapshot -no-metrics
++ tail -30 /tmp/emulog.txt
+INFO         |   androidboot.qemu.cpuvulkan.version=4206592
+INFO         |   androidboot.qemu.gltransport.drawFlushInterval=800
+INFO         |   androidboot.qemu.gltransport.name=pipe
+INFO         |   androidboot.qemu.hwcodec.avcdec=2
+INFO         |   androidboot.qemu.hwcodec.hevcdec=2
+INFO         |   androidboot.qemu.hwcodec.vpxdec=2
+INFO         |   androidboot.qemu.settings.system.screen_off_timeout=2147483647
+INFO         |   androidboot.qemu.skin=1080x2340
+INFO         |   androidboot.qemu.virtiowifi=1
+INFO         |   androidboot.qemu.vsync=60
+INFO         |   androidboot.serialno=EMULATOR37X3X10X0
+INFO         |   androidboot.vbmeta.digest=8bee4f6105b6acd7de887b1ee6629ab07066df02ee9bbca07663adffdad97fc1
+INFO         |   androidboot.vbmeta.hash_alg=sha256
+INFO         |   androidboot.vbmeta.size=6656
+INFO         |   androidboot.veritymode=enforcing
+WARNING: cannnot unmap ptr 0x7fd61e601000 as it is in the protected range from 0x7fd51e600000 to 0x7fd61e800000
+pc_memory_init: above 4g size: 40000000
+INFO         | Monitoring duration of emulator setup.
+WARNING      | The emulator now requires a signed jwt token for gRPC access! Use the -grpc flag if you really want an open unprotected grpc port
+INFO         | Using security allow list from: /usr/local/lib/android/sdk/emulator/lib/emulator_access.json
+INFO         | The active JSON Web Key Sets can be found here: /run/user/1001/avd/running/2767/jwks/2feeb66c-3226-4571-8201-db999c56f5e2/active.jwk
+INFO         | Scanning /run/user/1001/avd/running/2767/jwks/2feeb66c-3226-4571-8201-db999c56f5e2 for jwk keys.
+INFO         | Started GRPC server at 127.0.0.1:8554, security: Local, auth: +token
+INFO         | Advertising in: /run/user/1001/avd/running/pid_2767.ini
+INFO         | Activated packet streamer for bluetooth emulation
+INFO         | Successfully initialized netsim WiFi
+INFO         | Setting display: 0 configuration to: 1080x2340, dpi: 440x440 
+INFO         | setDisplayActiveConfig: id:0, 1080x2340
+INFO         | emulatorSetupEnvironment: Environment scene is not required
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
++ P=pl.laz94.astra
++ timeout 300 /usr/local/lib/android/sdk/platform-tools/adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
++ sleep 10
++ /usr/local/lib/android/sdk/platform-tools/adb devices
+List of devices attached
+emulator-5554	device
+
++ /usr/local/lib/android/sdk/platform-tools/adb install --no-incremental -g out/astra-monitor.apk
+Performing Streamed Install
+Success
++ /usr/local/lib/android/sdk/platform-tools/adb logcat -c
++ /usr/local/lib/android/sdk/platform-tools/adb logcat -v brief
++ /usr/local/lib/android/sdk/platform-tools/adb shell am start -W -n pl.laz94.astra/.Main
+Starting: Intent { cmp=pl.laz94.astra/.Main }
+Status: ok
+LaunchState: COLD
+Activity: pl.laz94.astra/.Main
+TotalTime: 1006
+WaitTime: 1025
+Complete
++ for k in 1 2 3 4 5 6 7 8
++ /usr/local/lib/android/sdk/platform-tools/adb exec-out screencap -p
++ /usr/local/lib/android/sdk/platform-tools/adb shell dumpsys activity services pl.laz94.astra
++ grep -E 'ServiceRecord|isForeground'
+  * ServiceRecord{b60d5b1 u0 pl.laz94.astra/org.chromium.content.app.SandboxedProcessService0:0}
+  * ServiceRecord{f284a22 u0 pl.laz94.astra/.Watch}
+    isForeground=true foregroundId=1 types=00000010 foregroundNoti=Notification(channel=live shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0xff4c9bff vis=PRIVATE)
++ sleep 1
++ for k in 1 2 3 4 5 6 7 8
++ /usr/local/lib/android/sdk/platform-tools/adb exec-out screencap -p
++ /usr/local/lib/android/sdk/platform-tools/adb shell dumpsys activity services pl.laz94.astra
++ grep -E 'ServiceRecord|isForeground'
+  * ServiceRecord{b60d5b1 u0 pl.laz94.astra/org.chromium.content.app.SandboxedProcessService0:0}
+  * ServiceRecord{f284a22 u0 pl.laz94.astra/.Watch}
+    isForeground=true foregroundId=1 types=00000010 foregroundNoti=Notification(channel=live shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0xff4c9bff vis=PRIVATE)
++ sleep 1
++ for k in 1 2 3 4 5 6 7 8
++ /usr/local/lib/android/sdk/platform-tools/adb exec-out screencap -p
++ /usr/local/lib/android/sdk/platform-tools/adb shell dumpsys activity services pl.laz94.astra
++ grep -E 'ServiceRecord|isForeground'
+  * ServiceRecord{b60d5b1 u0 pl.laz94.astra/org.chromium.content.app.SandboxedProcessService0:0}
+  * ServiceRecord{f284a22 u0 pl.laz94.astra/.Watch}
+    isForeground=true foregroundId=1 types=00000010 foregroundNoti=Notification(channel=live shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0xff4c9bff vis=PRIVATE)
++ sleep 1
++ for k in 1 2 3 4 5 6 7 8
++ /usr/local/lib/android/sdk/platform-tools/adb exec-out screencap -p
++ /usr/local/lib/android/sdk/platform-tools/adb shell dumpsys activity services pl.laz94.astra
++ grep -E 'ServiceRecord|isForeground'
+  * ServiceRecord{b60d5b1 u0 pl.laz94.astra/org.chromium.content.app.SandboxedProcessService0:0}
+  * ServiceRecord{f284a22 u0 pl.laz94.astra/.Watch}
+    isForeground=true foregroundId=1 types=00000010 foregroundNoti=Notification(channel=live shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0xff4c9bff vis=PRIVATE)
++ sleep 1
++ for k in 1 2 3 4 5 6 7 8
++ /usr/local/lib/android/sdk/platform-tools/adb exec-out screencap -p
++ /usr/local/lib/android/sdk/platform-tools/adb shell dumpsys activity services pl.laz94.astra
++ grep -E 'ServiceRecord|isForeground'
+  * ServiceRecord{b60d5b1 u0 pl.laz94.astra/org.chromium.content.app.SandboxedProcessService0:0}
+  * ServiceRecord{f284a22 u0 pl.laz94.astra/.Watch}
+    isForeground=true foregroundId=1 types=00000010 foregroundNoti=Notification(channel=live shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0xff4c9bff vis=PRIVATE)
++ sleep 1
++ for k in 1 2 3 4 5 6 7 8
++ /usr/local/lib/android/sdk/platform-tools/adb exec-out screencap -p
++ /usr/local/lib/android/sdk/platform-tools/adb shell dumpsys activity services pl.laz94.astra
++ grep -E 'ServiceRecord|isForeground'
+  * ServiceRecord{b60d5b1 u0 pl.laz94.astra/org.chromium.content.app.SandboxedProcessService0:0}
+  * ServiceRecord{f284a22 u0 pl.laz94.astra/.Watch}
+    isForeground=true foregroundId=1 types=00000010 foregroundNoti=Notification(channel=live shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0xff4c9bff vis=PRIVATE)
++ sleep 1
++ for k in 1 2 3 4 5 6 7 8
++ /usr/local/lib/android/sdk/platform-tools/adb exec-out screencap -p
++ /usr/local/lib/android/sdk/platform-tools/adb shell dumpsys activity services pl.laz94.astra
++ grep -E 'ServiceRecord|isForeground'
+  * ServiceRecord{b60d5b1 u0 pl.laz94.astra/org.chromium.content.app.SandboxedProcessService0:0}
+  * ServiceRecord{f284a22 u0 pl.laz94.astra/.Watch}
+    isForeground=true foregroundId=1 types=00000010 foregroundNoti=Notification(channel=live shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0xff4c9bff vis=PRIVATE)
++ sleep 1
++ for k in 1 2 3 4 5 6 7 8
++ /usr/local/lib/android/sdk/platform-tools/adb exec-out screencap -p
++ /usr/local/lib/android/sdk/platform-tools/adb shell dumpsys activity services pl.laz94.astra
++ grep -E 'ServiceRecord|isForeground'
+  * ServiceRecord{b60d5b1 u0 pl.laz94.astra/org.chromium.content.app.SandboxedProcessService0:0}
+  * ServiceRecord{f284a22 u0 pl.laz94.astra/.Watch}
+    isForeground=true foregroundId=1 types=00000010 foregroundNoti=Notification(channel=live shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0xff4c9bff vis=PRIVATE)
++ sleep 1
++ cp out/s8.png out/1.png
++ grep -E 'AndroidRuntime|Astra|laz94|chromium|FATAL' /tmp/live.txt
++ tail -90
+I/SafetyLabelChangedBroadcastReceiver(  799): received broadcast packageName: pl.laz94.astra, current user: UserHandle{0}, packageChangeEvent: NEW_INSTALL, intent user: UserHandle{0}
+D/ImsResolver( 1012): maybeAddedImsService, packageName: pl.laz94.astra
+D/CarrierSvcBindHelper( 1012): onPackageModified: pl.laz94.astra
+D/ImsResolver( 1012): maybeAddedImsService, packageName: pl.laz94.astra
+V/SplashScreenExceptionList(  506): SplashScreen checking exception for package pl.laz94.astra (target sdk:34) -> false
+I/ActivityTaskManager(  506): START u0 {flg=0x10000000 cmp=pl.laz94.astra/.Main} with LAUNCH_SINGLE_TASK from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+V/WindowManagerShell(  798): Transition requested: android.os.BinderProxy@2253508 TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=pl.laz94.astra/.Main } baseActivity=ComponentInfo{pl.laz94.astra/pl.laz94.astra.Main} topActivity=ComponentInfo{pl.laz94.astra/pl.laz94.astra.Main} origActivity=null realActivity=ComponentInfo{pl.laz94.astra/pl.laz94.astra.Main} numActivities=1 lastActiveTime=32616 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{android.window.IWindowContainerToken$Stub$Proxy@c3034a1} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 136 - 0, 0) topActivityInfo=ActivityInfo{615a6c6 pl.laz94.astra.Main} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+I/pl.laz94.astra( 2258): Using CollectorTypeCC GC.
+W/pl.laz94.astra( 2258): Unexpected CPU variant for x86: x86_64.
+W/pl.laz94.astra( 2258): Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+E/pl.laz94.astra( 2258): Not starting debugger since process cannot load the jdwp agent.
+I/ActivityManager(  506): Start proc 2258:pl.laz94.astra/u0a141 for next-top-activity {pl.laz94.astra/pl.laz94.astra.Main}
+D/CoreBackPreview(  506): Window{6de8627 u0 Splash Screen pl.laz94.astra}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@d99c66c, mPriority=0, mIsAnimationCallback=false}
+V/WindowManager(  506): Sent Transition #8 createdAt=12-17 20:24:37.089 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=pl.laz94.astra/.Main } baseActivity=ComponentInfo{pl.laz94.astra/pl.laz94.astra.Main} topActivity=ComponentInfo{pl.laz94.astra/pl.laz94.astra.Main} origActivity=null realActivity=ComponentInfo{pl.laz94.astra/pl.laz94.astra.Main} numActivities=1 lastActiveTime=32616 supportsMultiWindow=true resizeMode=1 isResizeable=true minWidth=-1 minHeight=-1 defaultMinSize=220 token=WCT{RemoteToken{8fc6ab4 Task{de01a99 #8 type=standard A=10141:pl.laz94.astra}}} topActivityType=1 pictureInPictureParams=null shouldDockBigOverlays=false launchIntoPipHostTaskId=-1 lastParentTaskIdBeforePip=-1 displayCutoutSafeInsets=Rect(0, 136 - 0, 0) topActivityInfo=ActivityInfo{73476dd pl.laz94.astra.Main} launchCookies=[] positionInParent=Point(0, 0) parentTaskId=-1 isFocused=false isVisible=false isVisibleRequested=false isSleeping=false topActivityInSizeCompat=false topActivityEligibleForLetterboxEducation= false topActivityLetterboxed= false isFromDoubleTap= false topActivityLetterboxVerticalPosition= -1 topActivityLetterboxHorizontalPosition= -1 topActivityLetterboxWidth=-1 topActivityLetterboxHeight=-1 locusId=null displayAreaFeatureId=1 cameraCompatControlState=hidden}, remoteTransition = null, displayChange = null }
+V/WindowManager(  506):     info={id=8 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{8fc6ab4 Task{de01a99 #8 type=standard A=10141:pl.laz94.astra}}} m=OPEN f=NONE leash=Surface(name=Task=8)/@0x832cfc6 sb=Rect(0, 0 - 1080, 2340) eb=Rect(0, 0 - 1080, 2340) d=0},{WCT{RemoteToken{97c2252 Task{7be6dbb #1 type=home}}} m=TO_BACK f=SHOW_WALLPAPER leash=Surface(name=Task=1)/@0x4918c3 sb=Rect(0, 0 - 1080, 2340) eb=Rect(0, 0 - 1080, 2340) d=0}]}
+D/nativeloader( 2258): Configuring clns-6 for other apk /data/app/~~QMYJ-KY7ylse_1TvZAl7CA==/pl.laz94.astra-yg9h6ecqN7M6xpRtvC61lw==/base.apk. target_sdk_version=34, uses_libraries=, library_path=/data/app/~~QMYJ-KY7ylse_1TvZAl7CA==/pl.laz94.astra-yg9h6ecqN7M6xpRtvC61lw==/lib/x86_64, permitted_path=/data:/mnt/expand:/data/user/0/pl.laz94.astra
+V/GraphicsEnvironment( 2258): ANGLE GameManagerService for pl.laz94.astra: false
+V/GraphicsEnvironment( 2258): pl.laz94.astra is not listed in per-application setting
+I/cr_VariationsUtils( 2258): Failed reading seed file "/data/user/0/pl.laz94.astra/app_webview/variations_seed_new"
+I/cr_VariationsUtils( 2258): Failed reading seed file "/data/user/0/pl.laz94.astra/app_webview/variations_seed"
+I/ActivityManager(  506): Start proc 2305:com.android.webview:webview_service/u0a102 for service {com.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+W/chromium( 2258): [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+I/ActivityManager(  506): Start proc 2324:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {pl.laz94.astra/org.chromium.content.app.SandboxedProcessService0:0}
+I/ActivityManager(  506): Background started FGS: Allowed [callingPackage: pl.laz94.astra; callingUid: 10141; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { cmp=pl.laz94.astra/.Watch }; code:PROC_STATE_TOP; tempAllowListReason:<null>; targetSdkVersion:34; callerTargetSdkVersion:34; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+D/CoreBackPreview(  506): Window{3a6d307 u0 pl.laz94.astra/pl.laz94.astra.Main}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@2fd9bf6, mPriority=0, mIsAnimationCallback=false}
+I/cr_WebViewApkApp( 2324): Launched version=113.0.5672.136 minSdkVersion=1 isBundle=false processName=com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+I/ActivityManager(  506): Start proc 2352:com.android.webview:webview_apk/u0a102 for service {com.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+D/SharedPreferencesImpl( 2258): Time required to fsync /data/user/0/pl.laz94.astra/shared_prefs/WebViewChromiumPrefs.xml: [<1: 0, <2: 0, <4: 0, <8: 0, <16: 0, <32: 0, <64: 0, <128: 0, <256: 0, <512: 1, <1024: 0, <2048: 0, <4096: 0, <8192: 0, <16384: 0, >=16384: 0]
+W/chromium( 2258): [WARNING:display_webview.cc(32)] WebView overlays are enabled!
+I/ActivityTaskManager(  506): Displayed pl.laz94.astra/.Main for user 0: +1s6ms
+I/ImeTracker(  506): pl.laz94.astra:c595c78: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+I/ImeTracker(  506): pl.laz94.astra:c595c78: onCancelled at PHASE_SERVER_SHOULD_HIDE
+D/CoreBackPreview(  506): Window{6de8627 u0 Splash Screen pl.laz94.astra EXITING}: Setting back callback null
+W/InputManager-JNI(  506): Input channel object '6de8627 Splash Screen pl.laz94.astra (client)' was disposed without first being removed with the input manager!
+I/chromium( 2324): [INFO:audio_latency.cc(179)] audioHardwareBufferSize = 4360
+D/pl.laz94.astra( 2258): PlayerBase::PlayerBase()
++ tail -12
++ grep -iE 'error|fatal|abort|crash' /tmp/emulog.txt
+ERROR        | Unable to connect to adb daemon on port: 5037
+INFO         | Storing crashdata in: /tmp/android-runner/emu-crash-37.3.10.db, detection is enabled for process: 2767
++ /usr/local/lib/android/sdk/platform-tools/adb shell dumpsys activity services pl.laz94.astra
++ grep -E 'ServiceRecord|isForeground|types'
+  * ServiceRecord{b60d5b1 u0 pl.laz94.astra/org.chromium.content.app.SandboxedProcessService0:0}
+  * ServiceRecord{f284a22 u0 pl.laz94.astra/.Watch}
+    isForeground=true foregroundId=1 types=00000010 foregroundNoti=Notification(channel=live shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0xff4c9bff vis=PRIVATE)
++ /usr/local/lib/android/sdk/platform-tools/adb shell input keyevent HOME
++ sleep 4
++ /usr/local/lib/android/sdk/platform-tools/adb shell cmd statusbar expand-notifications
+error: closed
++ sleep 3
++ /usr/local/lib/android/sdk/platform-tools/adb exec-out screencap -p
+error: no devices/emulators found
+/tmp/emu.sh: line 17:  2767 Segmentation fault         (core dumped) $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader -feature -Vulkan,-GLDirectMem -memory 4096 -cores 2 -no-snapshot -no-metrics < /dev/null > /tmp/emulog.txt 2>&1
++ /usr/local/lib/android/sdk/platform-tools/adb shell cmd statusbar collapse
+adb: no devices/emulators found
++ /usr/local/lib/android/sdk/platform-tools/adb shell am start -W -n pl.laz94.astra/.Main
+adb: no devices/emulators found
++ sleep 3
++ /usr/local/lib/android/sdk/platform-tools/adb shell input keyevent BACK
+adb: no devices/emulators found
++ sleep 2
++ /usr/local/lib/android/sdk/platform-tools/adb shell pidof pl.laz94.astra
+adb: no devices/emulators found
++ /usr/local/lib/android/sdk/platform-tools/adb logcat -d -s AndroidRuntime:E Astra:V chromium:E ActivityManager:W
++ tail -80
+- waiting for device -
