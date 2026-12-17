@@ -1,0 +1,83 @@
+++ sort -V
+++ tail -1
+++ ls -d /usr/local/lib/android/sdk/build-tools/34.0.0 /usr/local/lib/android/sdk/build-tools/35.0.0 /usr/local/lib/android/sdk/build-tools/35.0.1 /usr/local/lib/android/sdk/build-tools/36.0.0 /usr/local/lib/android/sdk/build-tools/36.1.0
++ export BT=/usr/local/lib/android/sdk/build-tools/36.1.0
++ BT=/usr/local/lib/android/sdk/build-tools/36.1.0
+++ sort -V
+++ head -1
+++ ls -d /usr/local/lib/android/sdk/platforms/android-34/android.jar /usr/local/lib/android/sdk/platforms/android-35/android.jar /usr/local/lib/android/sdk/platforms/android-36/android.jar /usr/local/lib/android/sdk/platforms/android-36.1/android.jar
++ PL=/usr/local/lib/android/sdk/platforms/android-34/android.jar
++ cd android
++ mkdir -p b/c
++ /usr/local/lib/android/sdk/build-tools/36.1.0/aapt2 compile --dir res -o b/res.zip
++ /usr/local/lib/android/sdk/build-tools/36.1.0/aapt2 link -o b/a.apk -I /usr/local/lib/android/sdk/platforms/android-34/android.jar --manifest AndroidManifest.xml --java b/gen --min-sdk-version 26 --target-sdk-version 34 --version-code 5 --version-name 1.5 b/res.zip
+++ find src b/gen -name '*.java'
++ javac -encoding UTF-8 --release 11 -cp /usr/local/lib/android/sdk/platforms/android-34/android.jar -d b/c src/pl/laz94/astra/Link.java src/pl/laz94/astra/Wake.java src/pl/laz94/astra/Main.java src/pl/laz94/astra/Watch.java src/pl/laz94/astra/Core.java b/gen/pl/laz94/astra/R.java
+Note: src/pl/laz94/astra/Main.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
++ cd b/c
++ jar cf ../c.jar .
++ /usr/local/lib/android/sdk/build-tools/36.1.0/d8 --release --min-api 26 --lib /usr/local/lib/android/sdk/platforms/android-34/android.jar --output b b/c.jar
++ cd b
++ zip -q a.apk classes.dex
++ /usr/local/lib/android/sdk/build-tools/36.1.0/zipalign -f 4 b/a.apk b/z.apk
++ mkdir -p /home/runner/ks
++ '[' -f /home/runner/ks/k.jks ']'
++ /usr/local/lib/android/sdk/build-tools/36.1.0/apksigner sign --ks /home/runner/ks/k.jks --ks-pass pass:astra-local --out ../out/astra-monitor.apk b/z.apk
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/36.1.0/lib/apksigner.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
++ /usr/local/lib/android/sdk/build-tools/36.1.0/apksigner verify -v --print-certs ../out/astra-monitor.apk
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/36.1.0/lib/apksigner.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): true
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=AstraMonitor
+Signer #1 certificate SHA-256 digest: 18fe56f18f92297783cb065bc171d50ab9eef0048cf20c82830f5ed370c1bf86
+Signer #1 certificate SHA-1 digest: 8761a8de83b0b64a66d8ca8e4d92236918389738
+Signer #1 certificate MD5 digest: 634d7ae97f49b6028daddba251a2d15f
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: 2cb2e9fe715476e01afc4737a0b215ff650348d206cf09c0a2d9e754e2b81ad5
+Signer #1 public key SHA-1 digest: a7f7d67e4ae2dc2266c20f1ebe5edd258efe3794
+Signer #1 public key MD5 digest: 654f90c0a413db437dafb3a2b916cdce
++ /usr/local/lib/android/sdk/build-tools/36.1.0/aapt2 dump badging ../out/astra-monitor.apk
+package: name='pl.laz94.astra' versionCode='5' versionName='1.5' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+minSdkVersion:'26'
+targetSdkVersion:'34'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.BLUETOOTH' maxSdkVersion='30'
+uses-permission: name='android.permission.BLUETOOTH_CONNECT'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+uses-permission: name='android.permission.FOREGROUND_SERVICE'
+uses-permission: name='android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE'
+uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'
+uses-permission: name='android.permission.WAKE_LOCK'
+uses-permission: name='android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'
+application-label:'Astra Монітор'
+application-icon-160:'res/drawable/icon.png'
+application: label='Astra Монітор' icon='res/drawable/icon.png'
+launchable-activity: name='pl.laz94.astra.Main'  label='' icon=''
+feature-group: label=''
+  uses-feature-not-required: name='android.hardware.bluetooth'
+  uses-feature: name='android.hardware.faketouch'
+  uses-implied-feature: name='android.hardware.faketouch' reason='default feature for all apps'
+main
+other-receivers
+other-services
+supports-screens: 'small' 'normal' 'large' 'xlarge'
+supports-any-density: 'true'
+locales: '--_--'
+densities: '160'
+BUILD EXIT 0
