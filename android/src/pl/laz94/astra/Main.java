@@ -1,0 +1,88 @@
+package pl.laz94.astra;
+
+import android.Manifest;
+import android.app.Activity;
+import android.bluetooth.*;
+import android.content.*;
+import android.net.Uri;
+import android.os.*;
+import android.provider.Settings;
+import android.view.WindowManager;
+import android.webkit.*;
+import java.io.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.json.*;
+
+public class Main extends Activity {
+  static final String HOME = "https://laz94.github.io/astra-monitor/";
+  private WebView web; private ValueCallback<Uri[]> pick;
+  private volatile BluetoothSocket sock; private final ExecutorService tx = Executors.newSingleThreadExecutor();
+
+  static boolean ours(Uri u) { return u != null && "https".equals(u.getScheme()) && "laz94.github.io".equals(u.getHost()) && u.getPath() != null && u.getPath().startsWith("/astra-monitor"); }
+
+  @Override protected void onCreate(Bundle b) {
+    super.onCreate(b); web = new WebView(this); web.setBackgroundColor(0xFF07090D); setContentView(web);
+    WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); s.setTextZoom(100); s.setAllowFileAccess(false); s.setAllowContentAccess(false);
+    web.setWebViewClient(new WebViewClient() {
+      @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+        if (ours(r.getUrl())) return false; // мости до Bluetooth бачить лише власна сторінка програми
+        if ("https".equals(r.getUrl().getScheme())) try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (ActivityNotFoundException ignored) {}
+        return true;
+      }
+      @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+        if (r.isForMainFrame()) v.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><body style='background:#07090d;color:#f5f7fa;font:17px sans-serif;padding:40px 24px'><h2>Потрібен інтернет</h2><p>Перший запуск завантажує програму з сайту. Увімкни інтернет, закрий програму й відкрий знову. Далі вона працюватиме і без нього.</p>", "text/html", "utf-8", null);
+      }
+    });
+    web.setWebChromeClient(new WebChromeClient() {
+      @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+        if (pick != null) pick.onReceiveValue(null); pick = cb;
+        try { startActivityForResult(p.createIntent(), 7); return true; } catch (ActivityNotFoundException e) { pick = null; return false; }
+      }
+    });
+    web.addJavascriptInterface(new Bridge(), "AstraNative"); web.loadUrl(HOME);
+    List<String> ask = new ArrayList<>(); if (Build.VERSION.SDK_INT >= 31) ask.add(Manifest.permission.BLUETOOTH_CONNECT); if (Build.VERSION.SDK_INT >= 33) ask.add(Manifest.permission.POST_NOTIFICATIONS);
+    if (!ask.isEmpty()) requestPermissions(ask.toArray(new String[0]), 1);
+  }
+  @Override public void onRequestPermissionsResult(int c, String[] p, int[] g) { super.onRequestPermissionsResult(c, p, g); Watch.start(this, false); }
+  @Override protected void onActivityResult(int c, int r, Intent d) { super.onActivityResult(c, r, d); if (c == 7 && pick != null) { pick.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r, d)); pick = null; } }
+  @Override protected void onStart() { super.onStart(); Watch.setScreen(true); Watch.start(this, false); js("resume", ""); }
+  @Override protected void onStop() { super.onStop(); drop(); js("close", ""); Watch.setScreen(false); }
+  @Override protected void onDestroy() { drop(); tx.shutdownNow(); web.destroy(); super.onDestroy(); }
+  @Override public void onBackPressed() { web.evaluateJavascript("window.amBack?amBack():0", v -> { if (!"1".equals(v)) moveTaskToBack(true); }); }
+
+  void js(String type, String data) { runOnUiThread(() -> { if (!isDestroyed()) web.evaluateJavascript("window.amN&&amN(" + JSONObject.quote(type) + "," + JSONObject.quote(data) + ")", null); }); }
+  void drop() { BluetoothSocket s = sock; sock = null; if (s != null) try { s.close(); } catch (IOException ignored) {} }
+
+  final class Bridge {
+    @JavascriptInterface public void connect() {
+      new Thread(() -> {
+        drop(); Core.nap(400);
+        if (!Link.allowed(Main.this)) { js("fail", "Дозволь програмі «Пристрої поблизу»: Налаштування → Програми → Astra Монітор → Дозволи."); return; }
+        BluetoothAdapter a = Link.bt(Main.this); if (a == null || !a.isEnabled()) { js("fail", "Увімкни Bluetooth на телефоні."); return; }
+        BluetoothDevice d = Link.find(Main.this); if (d == null) { js("fail", "Серед спарених пристроїв немає V-LINK. Спар його в налаштуваннях Bluetooth, PIN 1234 або 0000."); return; }
+        BluetoothSocket s; try { s = Link.open(d); } catch (Exception e) { js("fail", "Адаптер не відповів. Перевір, що він у роз'ємі, а Car Scanner і OPL Monitor закриті."); return; }
+        sock = s; String n = d.getName(); js("open", n == null ? "V-LINK" : n);
+        byte[] buf = new byte[1024];
+        try { InputStream in = s.getInputStream(); int k; while ((k = in.read(buf)) > 0) js("data", new String(buf, 0, k, "ISO-8859-1")); } catch (IOException ignored) {}
+        if (sock == s) { drop(); js("close", ""); }
+      }, "astra-ui").start();
+    }
+    @JavascriptInterface public void write(String t) { BluetoothSocket s = sock; if (s != null) tx.execute(() -> { try { s.getOutputStream().write(t.getBytes("US-ASCII")); } catch (IOException ignored) {} }); }
+    @JavascriptInterface public void close() { drop(); }
+    @JavascriptInterface public void keep(boolean on) { runOnUiThread(() -> { if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }); }
+    @JavascriptInterface public boolean auto() { return Watch.auto(Main.this); }
+    @JavascriptInterface public void setAuto(boolean on) { Link.prefs(Main.this).edit().putBoolean("auto", on).apply(); if (on) Watch.start(Main.this, false); else Watch.stop(Main.this); }
+    @JavascriptInterface public String log() { return Link.prefs(Main.this).getString("log", "[]"); }
+    @JavascriptInterface public String devices() {
+      JSONArray r = new JSONArray(); try { if (Link.allowed(Main.this)) { BluetoothAdapter a = Link.bt(Main.this); BluetoothDevice f = Link.find(Main.this); if (a != null) for (BluetoothDevice d : a.getBondedDevices()) r.put(new JSONObject().put("n", d.getName()).put("a", d.getAddress()).put("on", f != null && f.getAddress().equals(d.getAddress()))); } } catch (JSONException | SecurityException ignored) {} return r.toString();
+    }
+    @JavascriptInterface public void choose(String mac) { Link.prefs(Main.this).edit().putString("mac", mac).apply(); }
+    @JavascriptInterface public boolean free() { return getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()); }
+    @JavascriptInterface public void battery() { go(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); }
+    @JavascriptInterface public void settings() { go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+    @JavascriptInterface public void test() { Watch w = Watch.me; if (w != null) w.event("test", "Перевірка сповіщень", "Так виглядатиме попередження про регенерацію або проблему.", true); else js("toast", "Спершу ввімкни автопідключення і дозволи"); }
+    @JavascriptInterface public void copy(String t) { runOnUiThread(() -> getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Astra", t))); }
+    private void go(Intent i) { runOnUiThread(() -> { try { startActivity(i); } catch (RuntimeException e) { js("toast", "Відкрий налаштування програми вручну"); } }); }
+  }
+}

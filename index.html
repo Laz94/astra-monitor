@@ -111,7 +111,7 @@ details{border-bottom:1px solid var(--line)}details:last-child{border:0}summary{
 <h2>Адаптер</h2><div class="panel"><div id="adp" class="mut">Не підключено.</div><button class="btn w" id="probe">Перевірити коди DPF</button><div id="prR"></div></div>
 <h2>Пошук прихованих даних</h2><div class="panel"><p class="mut sm" style="margin-top:0">Питає блок двигуна про понад 2000 кодів і записує, на які він відповів. Триває кілька хвилин, авто має стояти. Лише читання.</p><p id="scT" hidden></p><div class="btns"><button class="btn" id="scB">Почати пошук</button><button class="btn" id="scC">Забрати результат</button></div></div><h2>Свої датчики</h2><div class="grp" id="cust"></div><button class="btn w" id="addP">Додати датчик за кодом</button>
 <h2>Термінал</h2><div class="panel"><p class="mut sm" style="margin-top:0">Лише команди читання: AT, 01, 02, 03, 07, 09, 0A, 22.</p><div class="row"><input id="cmd" placeholder="010C" aria-label="Команда" autocapitalize="characters" autocomplete="off"><button class="btn" id="cmdB">Надіслати</button></div><pre id="out" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0;font-size:14px"></pre></div></div>
-<div id="m-set"><h2 style="margin-top:8px">Вигляд авто</h2><div class="panel"><div class="sw" id="sw"></div><input type="file" accept="image/*" id="phF" hidden><div class="btns"><button class="btn" id="phB">Поставити своє фото</button><button class="btn" id="phX">Прибрати фото</button></div><p class="mut sm">Фото лишається тільки в цьому телефоні.</p></div>
+<div id="m-set"><h2 style="margin-top:8px">Автопідключення</h2><div class="panel"><label style="margin-top:0">Підключатись без натискання<select id="sAuto"><option value="1">Увімкнено</option><option value="0">Вимкнено</option></select></label><div id="nat"></div></div><h2>Вигляд авто</h2><div class="panel"><div class="sw" id="sw"></div><input type="file" accept="image/*" id="phF" hidden><div class="btns"><button class="btn" id="phB">Поставити своє фото</button><button class="btn" id="phX">Прибрати фото</button></div><p class="mut sm">Фото лишається тільки в цьому телефоні.</p></div>
 <h2>Дані</h2><div class="panel"><label style="margin-top:0">Шкала сажі<select id="sScale"><option value="1">Байт = відсоток (0–100)</option><option value="0.392157">Байт × 100 / 255</option></select></label><label>Звук при регенерації та перегріві<select id="sSnd"><option value="1">Увімкнено</option><option value="0">Вимкнено</option></select></label><label>Об'єм бака, л<input id="sTank" inputmode="numeric"></label><button class="btn w" id="wipe">Очистити історію</button></div>
 <p class="mut sm" style="margin-top:18px">Додаток тільки читає дані. Єдина дія, що змінює щось в авто, це стирання помилок, і вона питає підтвердження. Не користуйся ним за кермом.</p></div>
 </section>
@@ -129,7 +129,7 @@ nav button{flex:1;text-align:center;font-size:13px;font-weight:600;color:var(--m
 {
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('am_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('am_'+k,JSON.stringify(v))}catch{}}};
-const cfg=Object.assign({scale:1,snd:1,tank:56,fav:['fuel','volt','cool','amb','rpm','boost','oilT','soot'],col:'#ffffff'},store.get('cfg',{}));
+const cfg=Object.assign({scale:1,snd:1,tank:56,fav:['fuel','volt','cool','amb','rpm','boost','oilT','soot'],col:'#ffffff',auto:1},store.get('cfg',{}));
 const saveCfg=()=>store.set('cfg',cfg);
 const w=(b,i=0)=>b[i]*256+b[i+1],big=b=>b.reduce((a,x)=>a*256+x,0),sg=x=>x>127?x-256:x;
 /* ---- датчики: id, назва, од., команди, формула, min, max, знаків, черга(1 швидко..3 рідко), група, пояснення, оцінка ---- */
@@ -246,6 +246,13 @@ async function openBLE(all){
  d.addEventListener('gattserverdisconnected',()=>lost());
  return{name:d.name||'ELM327',async write(s){const a=enc.encode(s);for(let i=0;i<a.length;i+=20){const p=a.slice(i,i+20);if(wr.properties.writeWithoutResponse&&wr.writeValueWithoutResponse)await wr.writeValueWithoutResponse(p);else await(wr.writeValueWithResponse?wr.writeValueWithResponse(p):wr.writeValue(p))}},close(){g.disconnect()}}}
 const SPP='00001101-0000-1000-8000-00805f9b34fb';
+/* Android-застосунок: Bluetooth дає власна оболонка, а не браузер */
+const AN=window.AstraNative;let natCb=null;
+async function openNat(){let ok,no,shut=false;const p=new Promise((a,b)=>{ok=a;no=b});natCb={open:ok,fail:m=>no(Error(m)),data:rx,close(){no(Error('Зв\'язок перервано'));if(!shut)lost()}};AN.connect();const name=await p;return{name,write:async x=>AN.write(x),close(){shut=true;AN.close()}}}
+window.amN=(t,d)=>{if(t==='toast')toast(d);else if(t==='resume')setTimeout(autoGo,600);else natCb?.[t]?.(d)};
+window.amBack=()=>{if(!$('sh').hidden){closeSh();return 1}if(tab!=='car'){go('car');return 1}return 0};
+async function autoGo(){if(!cfg.auto||busy||link||manual||document.hidden||!$('sh').hidden)return;if(AN)connect('nat',1);else if(navigator.serial&&serialOk()&&(await knownPorts()).length)connect('spp',1)}
+setInterval(autoGo,20000);setTimeout(autoGo,900);
 const serialOk=()=>{if(!navigator.serial)return false;const p=document.permissionsPolicy||document.featurePolicy;try{return !p||!p.features().includes('serial')||p.allowsFeature('serial')}catch{return true}};
 const knownPorts=async()=>{try{return(await navigator.serial.getPorts()).filter(p=>{const u=p.getInfo?.().bluetoothServiceClassId;return u==null||String(u).toLowerCase()===SPP||u===0x1101})}catch{return[]}};
 async function openSPP(pickNew){
@@ -270,9 +277,11 @@ function parse(txt){const n=proto==='7'||proto==='9'?8:3,open={},out=[];
  return out}
 async function ask(code,ms){const r=await raw(/^01[0-5]/.test(code)&&!/^01[024]0$/.test(code)?code+'1':code,ms),m=parseInt(code.slice(0,2),16)+64,k=m===98?3:2,want=code.slice(2,2+(k-1)*2);
  for(const x of parse(r))if(x.b[0]===m&&x.b.slice(1,k).map(h=>h.toString(16).padStart(2,'0')).join('').toUpperCase()===want&&x.b.length>k)return x.b.slice(k);return null}
-async function connect(kind){
- closeSh();try{ac=new(window.AudioContext||webkitAudioContext)()}catch{}
- try{status('off','Підключаюсь…','Обери адаптер у списку');link=await(kind==='spp'||kind==='new'||kind==='any'?openSPP(kind==='any'?'any':kind==='new'):openBLE(kind==='all'))}catch(e){link=null;status();if(e.name==='NotFoundError')return /^(spp|new|any)$/.test(kind)?noPort():toast('Адаптер не вибрано');if(e.name==='SecurityError')return blocked();return sheet(`<h1>Не вдалося підключитись</h1><p>${esc(e.message)}</p><button class="btn pri w" data-x>Зрозуміло</button>`)}
+let busy=0,manual=0;
+async function connect(kind,quiet){if(busy){if(!quiet)toast('Уже підключаюсь…');return}busy=1;try{await connect0(kind,quiet)}finally{busy=0}}
+async function connect0(kind,quiet){
+ if(!quiet){closeSh();manual=0}try{ac??=new(window.AudioContext||webkitAudioContext)()}catch{}
+ try{status('off','Підключаюсь…','Обери адаптер у списку');link=await(kind==='nat'?openNat():kind==='spp'||kind==='new'||kind==='any'?openSPP(kind==='any'?'any':kind==='new'):openBLE(kind==='all'))}catch(e){link=null;status();if(quiet)return;if(e.name==='NotFoundError')return /^(spp|new|any)$/.test(kind)?noPort():toast('Адаптер не вибрано');if(e.name==='SecurityError')return blocked();return sheet(`<h1>Не вдалося підключитись</h1><p>${esc(e.message)}</p><button class="btn pri w" data-x>Зрозуміло</button>`)}
  try{
   status('off','Адаптер знайдено','Запускаю обмін з авто');
   await excl(async()=>{
@@ -290,9 +299,9 @@ async function connect(kind){
    const vb=await ask('0902',4000).catch(()=>null);if(vb)info.vin=String.fromCharCode(...vb.filter(x=>x>31)).slice(-17)});
   V={};H={};mode='on';trip=newTrip();lastReg=null;snapDone=0;rec=null;errData=null;$('errs').innerHTML='';$('clr').hidden=true;status();showAdp();render(true);poll(++loop);awake();
   toast('Підключено. Датчиків: '+Object.keys(pick).length)
- }catch(e){const l=link;link=null;try{l?.close()}catch{}mode='demo';status();sheet(`<h1>Не вдалося підключитись</h1><p>${esc(e.message)}</p><p class="mut">Перевір, чи закриті Car Scanner і OPL Monitor: адаптер тримає лише одне з'єднання.</p><button class="btn pri w" data-x>Зрозуміло</button>`)}}
-const awake=()=>{if(mode==='on'&&!document.hidden)navigator.wakeLock?.request('screen').catch(()=>{})};document.addEventListener('visibilitychange',awake);
-function lost(){if(!link)return;link=null;loop++;wait=null;if(mode!=='on')return;endTrip(true);mode='off';status();render(true);toast('Зв\'язок з адаптером втрачено')}
+ }catch(e){const l=link;link=null;try{await l?.close()}catch{}if(quiet)return status();mode='demo';status();sheet(`<h1>Не вдалося підключитись</h1><p>${esc(e.message)}</p><p class="mut">Перевір, чи закриті Car Scanner і OPL Monitor: адаптер тримає лише одне з'єднання.</p><button class="btn pri w" data-x>Зрозуміло</button>`)}}
+const awake=()=>{AN?.keep(mode==='on');if(mode==='on'&&!document.hidden)navigator.wakeLock?.request('screen').catch(()=>{})};document.addEventListener('visibilitychange',awake);
+function lost(){if(!link)return;link=null;loop++;wait=null;if(mode!=='on')return;endTrip(true);mode='off';status();awake();render(true);if(!manual)toast('Зв\'язок з адаптером втрачено')}
 async function poll(me){const due={},bad={};while(me===loop&&link){if(hold){await sleep(200);continue}
   const now=Date.now(),act=S.filter(s=>pick[s.id]).sort((a,b)=>(due[a.id]||0)-(due[b.id]||0)),s=act[0];if(!s){await sleep(500);continue}
   if((due[s.id]||0)>now){await sleep(Math.min(200,due[s.id]-now));continue}
@@ -325,7 +334,7 @@ $('logB').onclick=()=>{if(rec&&!rec.stop){const r=rec;done=r;rec=null;$('logB').
 const logTxt=()=>{$('logB').textContent=rec?'Зупинити запис':'Почати запис';$('logS').textContent=rec?`Іде запис: ${rec.length} рядків, ${rec.ids.length} датчиків${mode==='demo'?' (демо)':''}.`:done?`Готово: ${done.length} рядків.`:'Запис вимкнено. Пише всі активні датчики щосекунди.'};
 $('logC').onclick=()=>{const r=rec||done;if(!r?.length)return toast('Логу ще немає');give('astra-log.csv',[['Час',...r.ids.map(i=>by(i)?by(i).n+(by(i).u?' ('+by(i).u+')':''):i)],...r].map(x=>x.map(c=>/[;"\n]/.test(c)?'"'+String(c).replace(/"/g,'""')+'"':c).join(';')).join('\n'))};
 async function give(name,text){try{const f=new File([text],name,{type:'text/csv'});if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e.name==='AbortError')return}copy(text)}
-async function copy(t){try{await navigator.clipboard.writeText(t);toast('Скопійовано')}catch{sheet(`<h1>Скопіюй вручну</h1><textarea rows="12" id="cpT">${esc(t)}</textarea><button class="btn w" data-x>Закрити</button>`);$('cpT').select()}}
+async function copy(t){if(AN){AN.copy(t);return toast('Скопійовано')}try{await navigator.clipboard.writeText(t);toast('Скопійовано')}catch{sheet(`<h1>Скопіюй вручну</h1><textarea rows="12" id="cpT">${esc(t)}</textarea><button class="btn w" data-x>Закрити</button>`);$('cpT').select()}}
 const report=()=>{const l=[`Astra Монітор, ${dstr(Date.now())}${mode==='demo'?' (ДЕМО, дані вигадані)':mode==='off'?' (останні дані перед відключенням)':''}`];S.forEach(s=>{if(V[s.id])l.push(`${s.n}: ${fmt(s,val(s.id))} ${s.u}`.trim())});if(mode!=='demo'){if(regs.length)l.push('Регенерації: '+regs.slice(0,8).map(r=>dstr(r.t)+' після '+r.km+' км').join('; '))}if(errData)l.push('Помилки: '+(errData.length?errData.map(e=>e.c+' ('+e.k+')').join(', '):'немає'));copy(l.join('\n'))};
 $('acB').onclick=()=>{if(mode==='off')return toast('Спершу підключись');if(val('speed')>1&&mode==='on')return toast('Спершу зупинись');acc={p:[Date.now(),0]};$('acV').textContent='0,0 с';$('acS').textContent='Готово. Рушай'};
 function accel(){if(!acc||!V.speed)return;const{v,t}=V.speed;if(mode==='demo'&&!acc.t0&&v>3)return;if(t===acc.p[0])return;if(!acc.t0){if(v>0){acc.t0=acc.p[1]===0?acc.p[0]:t}acc.p=[t,v];return}
@@ -465,7 +474,7 @@ const N=[['car','Авто','M4 16v-3l1.500-5A2 2 0 0 1 7.400 6.500h9.200A2 2 0 0
 $('nav').innerHTML=N.map(n=>`<button data-go="${n[0]}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${n[2]}"/></svg>${n[1]}</button>`).join('');
 $('qa').innerHTML=[['err','Помилки',N[3][2]],['dpf','DPF',IC.dpf],['trip','Поїздка',IC.road],['rep','Звіт','M8 4h8l3 3v13H5V4zM9 11h6M9 15h6']].map(q=>`<button data-q="${q[0]}"><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${q[2]}"/></svg></span>${q[1]}</button>`).join('');
 $('qa').onclick=e=>{const q=e.target.closest('[data-q]')?.dataset.q;if(q==='rep')report();else if(q==='trip'){mk='trip';go('more')}else if(q)go(q)};
-let mk='trip';$('mSeg').onclick=e=>{if(e.target.dataset.k){mk=e.target.dataset.k;render(true)}};
+let mk='trip';$('mSeg').onclick=e=>{if(e.target.dataset.k){mk=e.target.dataset.k;if(mk==='set')drawNat();render(true)}};
 const TT={car:'Astra J',dpf:'Фільтр DPF',data:'Живі дані',err:'Помилки',more:'Ще'};
 function go(t){tab=t;$('ttl').textContent=TT[t];for(const n of N)$('t-'+n[0]).hidden=n[0]!==t;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===t));scrollTo(0,0);store.set('tab',t);render(true)}
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)go(g.dataset.go);const s=e.target.closest('[data-s]');if(s)detail(s.dataset.s);if(e.target.closest('[data-x]')||e.target===$('sh'))closeSh()});
@@ -482,16 +491,20 @@ const GD=[
 ['err','Помилки та інші блоки',`<ol><li>«Помилки» → <b>Зчитати помилки</b>: двигун і готовність до техогляду.</li><li><b>Перевірити всі блоки</b>: гальма, кермо, фари, кузов. Авто має стояти.</li><li><b>Стерти помилки</b> можна лише з заглушеним двигуном і увімкненим запалюванням. Спершу запиши коди: причину стирання не усуває.</li></ol>`],
 ['more','Поїздка, розгін, лог',`<ul><li><b>Поїздка</b> рахується сама від підключення. «Завершити й зберегти» додає її в список.</li><li><b>Розгін:</b> стань, натисни «Готово» і рушай. Лише на закритій ділянці, телефон у тримачі.</li><li><b>Лог:</b> «Інструменти → Почати запис», потім «Забрати CSV». Файл відкривається в Excel.</li><li><b>Звіт</b> на головному екрані копіює всі показники, щоб надіслати механіку.</li></ul>`],
 ['find','Пошук прихованих даних',`<ol><li>Постав авто, увімкни запалювання, підключись.</li><li>«Ще → Інструменти → <b>Почати пошук</b>». Не закривай програму кілька хвилин.</li><li>Натисни <b>Забрати результат</b>: текст скопіюється.</li><li>Одразу зроби скріни потрібних екранів OPL Monitor.</li><li>Надішли текст і скріни Claude, щоб розпізнати нові датчики.</li></ol>`],
+['auto','Автопідключення і сповіщення',`<p>Працює у фоні лише в <b>Android-застосунку</b>. Завантажити його можна в «Ще → Налаштування».</p><ol><li>Встанови APK, відкрий і дозволь «Пристрої поблизу» та сповіщення.</li><li>«Ще → Налаштування → Дозволити роботу у фоні».</li><li>На Xiaomi: «Дозволи телефона» → увімкни «Автозапуск», контроль батареї «Без обмежень».</li><li>Натисни «Тест сповіщення».</li></ol><p>Далі сідай і їдь: застосунок знайде авто зазвичай за хвилину. Прийде сповіщення про регенерацію, її завершення або переривання, перегрів, зарядку й нові помилки.</p><p>Поки застосунок тримає адаптер, Car Scanner і OPL Monitor не підключаться. На цей час вимкни автопідключення.</p>`],
 ['upd','Оновлення та дані',`<p>Програма оновлюється сама, коли відкриваєш її з інтернетом. Якщо нового не видно, повністю закрий її і відкрий через 10 хвилин.</p><p>Поїздки, регенерації й фото зберігаються лише в цьому телефоні. Якщо очистити дані Chrome, вони зникнуть.</p>`],
-['safe','Безпека',`<p>Не користуйся програмою за кермом. Вона тільки читає дані. Змінює щось лише стирання помилок, і воно завжди питає підтвердження.</p><p>Не лишай адаптер у роз'ємі на довгу стоянку: він потроху садить акумулятор.</p>`]];
+['safe','Безпека',`<p>Не користуйся програмою за кермом. Вона тільки читає дані. Змінює щось лише стирання помилок, і воно завжди питає підтвердження.</p><p>Постійно ввімкнений адаптер потроху садить акумулятор. Якщо авто стоятиме понад тиждень, вийми його.</p>`]];
 const guide=k=>{store.set('gd',1);$('first').hidden=true;sheet(`<div class="row"><h1>Інструкція</h1><button class="btn" data-x>Закрити</button></div><div id="gd" style="margin-top:10px">${GD.map(g=>`<details name="gd" ${g[0]===k?'open':''}><summary>${g[1]}</summary>${g[2]}</details>`).join('')}</div>`);$('shB').scrollTop=0};
 $('hlp').onclick=()=>guide(tab==='car'&&mode!=='on'?'con':tab==='more'&&mk==='tool'?'find':tab);$('first').onclick=()=>guide('con');$('first').hidden=!!store.get('gd',0);
 $('pill').onclick=()=>$('conBtn').click();
-$('conBtn').onclick=()=>{if(mode==='on'){const l=link;lost();try{l?.close()}catch{}return}
+$('conBtn').onclick=()=>{if(mode==='on'){manual=1;const l=link;lost();try{l?.close()}catch{}return}
  conSheet()};
 const noPort=()=>{sheet(`<h1>V-LINK не було у списку?</h1><p>Найчастіше Chrome бракує дозволу, про який він сам не питає.</p><ol style="padding-left:20px;margin:12px 0;line-height:1.6"><li>Налаштування телефона → Програми → Chrome → Дозволи → <b>Пристрої поблизу</b> → Дозволити.</li><li>Налаштування → Bluetooth: V-LINK має бути серед <b>спарених</b>. Якщо ні, спар, PIN 1234 або 0000.</li><li>Повністю закрий Chrome і відкрий знову.</li></ol><button class="btn pri w" id="nA">Спробувати ще раз</button><button class="btn w" id="nB2">Шукати без фільтра</button><button class="btn w" data-x>Закрити</button>`);$('nA').onclick=()=>connect('new');$('nB2').onclick=()=>connect('any')};
 const blocked=()=>sheet(`<h1>Тут Bluetooth закритий</h1><p>Сторінка всередині Claude не має доступу до адаптера. Це обмеження браузера, з адаптером усе гаразд.</p><p>Відкрий додаток у <b>Chrome на Android</b> за його власною адресою, а тут можна дивитись демо.</p><button class="btn pri w" data-x>Зрозуміло</button>`);
-async function conSheet(){const spp=serialOk(),and=/Android/.test(navigator.userAgent),ble=!!navigator.bluetooth;
+async function conSheet(){if(AN){const D=JSON.parse(AN.devices()),cur=D.find(d=>d.on);
+  sheet(`<h1>Підключення</h1><p>${cur?'Адаптер: <b>'+esc(cur.n||cur.a)+'</b>. Увімкни запалювання, закрий Car Scanner і OPL Monitor.':'Спар V-LINK у налаштуваннях Bluetooth телефона, PIN 1234 або 0000, і повернись сюди.'}</p><button class="btn pri w" id="cS">Підключити</button>${D.length>1?`<label>Інший адаптер<select id="cD">${D.map(d=>`<option value="${esc(d.a)}" ${d.on?'selected':''}>${esc(d.n||d.a)}</option>`).join('')}</select></label>`:''}<button class="btn w" data-x>Закрити</button>`);
+  $('cS').onclick=()=>connect('nat');if($('cD'))$('cD').onchange=e=>AN.choose(e.target.value);return}
+ const spp=serialOk(),and=/Android/.test(navigator.userAgent),ble=!!navigator.bluetooth;
  if(!spp&&navigator.serial)return blocked();
  if(!spp&&!ble)return sheet(`<h1>Потрібен Chrome на Android</h1><p>${and?'Цей браузер не вміє працювати з V-LINK. Онови <b>Chrome</b> до версії 138 або новішої й відкрий додаток у ньому.':'V-LINK має класичний Bluetooth, тому додаток працює з ним лише на Android у Chrome 138 або новішому.'}</p><button class="btn pri w" data-x>Зрозуміло</button>`);
  const known=spp?(await knownPorts()).length:0;
@@ -537,6 +550,11 @@ $('phB').onclick=()=>$('phF').click();$('phX').onclick=()=>{store.set('photo',nu
 $('phF').onchange=async e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,1200/im.width),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);store.set('photo',c.toDataURL('image/jpeg',.82));look();URL.revokeObjectURL(u);toast(store.get('photo',null)?'Фото на головному екрані':'Фото не збереглось у цьому браузері')};im.onerror=()=>toast('Не вдалося відкрити фото');im.src=u;e.target.value=''};
 look();addEventListener('scroll',()=>$('bar').classList.toggle('s',scrollY>6),{passive:true});
 $('sScale').value=String(cfg.scale);$('sSnd').value=String(cfg.snd);$('sTank').value=cfg.tank;
+if(AN)cfg.auto=AN.auto()?1:0;$('sAuto').value=String(cfg.auto);$('sAuto').onchange=e=>{cfg.auto=+e.target.value;saveCfg();AN?.setAuto(!!cfg.auto);drawNat();if(cfg.auto){manual=0;autoGo()}};
+function drawNat(){if(!AN){$('nat').innerHTML=/Android/.test(navigator.userAgent)?'<p class="mut sm">Зараз це працює, лише поки програма відкрита на екрані. Для роботи у фоні й сповіщень про регенерацію потрібен Android-застосунок.</p><a class="btn w" style="color:#fff" href="https://github.com/Laz94/astra-monitor/raw/apk/astra-monitor.apk">Завантажити застосунок (APK)</a>':'<p class="mut sm">Працює, поки програма відкрита.</p>';return}
+ const L=JSON.parse(AN.log());$('nat').innerHTML=`<p class="mut sm">${cfg.auto?'Застосунок сам знаходить авто у фоні й попереджає про регенерацію, перегрів, зарядку та помилки.':'Фонова робота й сповіщення вимкнені.'}</p>${AN.free()?'<p class="ok sm">Робота у фоні дозволена.</p>':'<button class="btn pri w" id="nF">Дозволити роботу у фоні</button>'}<div class="btns"><button class="btn" id="nT">Тест сповіщення</button><button class="btn" id="nS">Дозволи телефона</button></div><p class="mut sm">На Xiaomi обов'язково: «Дозволи телефона» → увімкни «Автозапуск», а контроль батареї постав «Без обмежень».</p>${L.length?'<h2 style="font-size:17px">Останні події</h2>'+L.slice(0,10).map(x=>`<div class="li"><span>${esc(x.m)}<small>${dstr(x.t)}</small></span></div>`).join(''):''}`;
+ if($('nF'))$('nF').onclick=()=>AN.battery();$('nT').onclick=()=>AN.test();$('nS').onclick=()=>AN.settings()}
+drawNat();document.addEventListener('visibilitychange',()=>{if(!document.hidden)drawNat()});
 $('sScale').onchange=e=>{cfg.scale=+e.target.value;saveCfg()};$('sSnd').onchange=e=>{cfg.snd=+e.target.value;saveCfg()};$('sTank').onchange=e=>{const v=+e.target.value;if(v>10&&v<150){cfg.tank=v;saveCfg()}else e.target.value=cfg.tank};
 $('wipe').onclick=()=>{sheet('<h1>Очистити історію?</h1><p>Зникнуть регенерації, графік сажі й поїздки на цьому телефоні. Повернути їх не можна.</p><div class="btns"><button class="btn" data-x>Скасувати</button><button class="btn dan" id="wY">Очистити</button></div>');$('wY').onclick=()=>{regs=[];snaps=[];trips=[];for(const k of['regs','snaps','trips','lastDist'])store.set(k,k==='lastDist'?null:[]);lastReg=null;closeSh();drawTrips();render(true);toast('Очищено')}};
 dt0=Date.now()-60000;for(let i=200;i>=0;i--)demo(Date.now()-i*300);

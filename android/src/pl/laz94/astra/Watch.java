@@ -1,0 +1,83 @@
+package pl.laz94.astra;
+
+import android.app.*;
+import android.bluetooth.*;
+import android.content.*;
+import android.content.pm.ServiceInfo;
+import android.os.*;
+import org.json.*;
+
+/** Фонова служба: чекає на авто, стежить і надсилає сповіщення. Поки відкритий екран програми, поступається йому адаптером. */
+public class Watch extends Service implements Core.Out {
+  static volatile boolean screen = false;
+  static volatile Watch me;
+  private Thread th; private volatile boolean quit; private volatile BluetoothSocket sock;
+  private final Object bell = new Object(); private volatile boolean hurry; private String shown = "";
+
+  static boolean auto(Context c) { return Link.prefs(c).getBoolean("auto", true); }
+  static void start(Context c, boolean now) {
+    if (!auto(c) || !Link.allowed(c)) return;
+    Watch w = me; if (w != null) { if (now) w.poke(); return; }
+    try { c.startForegroundService(new Intent(c, Watch.class)); } catch (RuntimeException e) { android.util.Log.w("Astra", "start", e); }
+  }
+  static void stop(Context c) { c.stopService(new Intent(c, Watch.class)); }
+  static void setScreen(boolean on) { screen = on; Watch w = me; if (w == null) return; if (on) w.drop(); else w.poke(); }
+  void poke() { synchronized (bell) { hurry = true; bell.notifyAll(); } }
+  void drop() { BluetoothSocket s = sock; if (s != null) try { s.close(); } catch (Exception ignored) {} }
+
+  @Override public IBinder onBind(Intent i) { return null; }
+  @Override public void onCreate() {
+    super.onCreate(); NotificationManager n = getSystemService(NotificationManager.class);
+    NotificationChannel a = new NotificationChannel("live", "Фонова робота", NotificationManager.IMPORTANCE_LOW); a.setShowBadge(false);
+    NotificationChannel b = new NotificationChannel("warn", "Регенерація та проблеми", NotificationManager.IMPORTANCE_HIGH); b.enableVibration(true);
+    n.createNotificationChannel(a); n.createNotificationChannel(b);
+  }
+  @Override public int onStartCommand(Intent i, int f, int id) {
+    try {
+      if (Build.VERSION.SDK_INT >= 29) startForeground(1, note("live", "Astra Монітор", "Чекаю на авто", true), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+      else startForeground(1, note("live", "Astra Монітор", "Чекаю на авто", true));
+    } catch (RuntimeException e) { android.util.Log.w("Astra", "fg", e); stopSelf(); return START_NOT_STICKY; }
+    me = this; if (th == null) { th = new Thread(this::loop, "astra-watch"); th.start(); }
+    return START_STICKY;
+  }
+  @Override public void onDestroy() { quit = true; me = null; drop(); if (th != null) th.interrupt(); super.onDestroy(); }
+
+  Notification note(String ch, String title, String text, boolean fixed) {
+    PendingIntent p = PendingIntent.getActivity(this, 0, new Intent(this, Main.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE);
+    return new Notification.Builder(this, ch).setSmallIcon(R.drawable.note).setColor(0xFF4C9BFF).setContentTitle(title).setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
+      .setContentIntent(p).setOngoing(fixed).setOnlyAlertOnce(fixed).setShowWhen(!fixed).setAutoCancel(!fixed).build();
+  }
+  private void loop() {
+    int far = 0;
+    while (!quit) {
+      boolean near = false;
+      if (!screen) {
+        BluetoothDevice d = Link.find(this);
+        if (d != null) {
+          PowerManager.WakeLock l = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "astra:watch");
+          l.acquire(30000);
+          try {
+            sock = Link.open(d); near = true;
+            if (!screen && !quit) { final PowerManager.WakeLock k = l; Core c = new Core(sock.getInputStream(), sock.getOutputStream(), this) { @Override int[] ask(String q) throws java.io.IOException { k.acquire(30000); return super.ask(q); } }; c.run(); }
+          } catch (Exception e) { android.util.Log.i("Astra", "link: " + e.getMessage()); }
+          finally { drop(); sock = null; if (l.isHeld()) l.release(); }
+          if (!screen) live("Чекаю на авто");
+        } else live(Link.allowed(this) ? "Увімкни Bluetooth і спар V-LINK" : "Немає дозволу на Bluetooth");
+      }
+      far = near ? 0 : far + 1;
+      synchronized (bell) { if (!hurry) try { bell.wait(screen ? 600000 : far > 10 ? 120000 : 45000); } catch (InterruptedException e) { if (quit) return; } if (hurry) { hurry = false; far = 0; } }
+      Core.nap(1500);
+    }
+  }
+  // ---- Core.Out
+  @Override public void live(String t) { if (t.equals(shown) || quit) return; shown = t; try { getSystemService(NotificationManager.class).notify(1, note("live", "Astra Монітор", t, true)); } catch (RuntimeException ignored) {} }
+  @Override public void event(String key, String title, String text, boolean urgent) {
+    getSystemService(NotificationManager.class).notify(key.hashCode(), note("warn", title, text, false)); log(this, title);
+  }
+  static synchronized void log(Context c, String title) {
+    try { JSONArray a = new JSONArray(Link.prefs(c).getString("log", "[]")), r = new JSONArray(); r.put(new JSONObject().put("t", System.currentTimeMillis()).put("m", title)); for (int i = 0; i < Math.min(29, a.length()); i++) r.put(a.get(i)); Link.prefs(c).edit().putString("log", r.toString()).apply(); } catch (JSONException ignored) {}
+  }
+  @Override public String get(String k) { return Link.prefs(this).getString("s_" + k, null); }
+  @Override public void put(String k, String v) { Link.prefs(this).edit().putString("s_" + k, v).apply(); }
+  @Override public boolean stop() { return quit || screen; }
+}

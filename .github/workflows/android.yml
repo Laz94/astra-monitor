@@ -1,0 +1,56 @@
+name: Android APK
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: apk
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: ~/ks, key: astra-signing-v1 }
+      - name: Build, sign, try on emulator
+        run: |
+          mkdir -p out; set +e
+          ( set -ex
+            export BT=$(ls -d $ANDROID_HOME/build-tools/3[4-6]* | sort -V | tail -1)
+            PL=$(ls -d $ANDROID_HOME/platforms/android-3[4-6]/android.jar $ANDROID_HOME/platforms/android-3[4-6].*/android.jar 2>/dev/null | sort -V | head -1)
+            cd android; mkdir -p b/c
+            $BT/aapt2 compile --dir res -o b/res.zip
+            $BT/aapt2 link -o b/a.apk -I $PL --manifest AndroidManifest.xml --java b/gen --min-sdk-version 26 --target-sdk-version 34 --version-code $GITHUB_RUN_NUMBER --version-name 1.$GITHUB_RUN_NUMBER b/res.zip
+            javac -encoding UTF-8 --release 11 -cp $PL -d b/c $(find src b/gen -name '*.java')
+            (cd b/c && jar cf ../c.jar .)
+            $BT/d8 --release --min-api 26 --lib $PL --output b b/c.jar
+            (cd b && zip -q a.apk classes.dex)
+            $BT/zipalign -f 4 b/a.apk b/z.apk
+            mkdir -p ~/ks; [ -f ~/ks/k.jks ] || keytool -genkeypair -keystore ~/ks/k.jks -storepass astra-local -keypass astra-local -alias a -keyalg RSA -keysize 2048 -validity 20000 -dname CN=AstraMonitor
+            $BT/apksigner sign --ks ~/ks/k.jks --ks-pass pass:astra-local --out ../out/astra-monitor.apk b/z.apk
+            $BT/apksigner verify -v --print-certs ../out/astra-monitor.apk
+            $BT/aapt2 dump badging ../out/astra-monitor.apk
+          ) > out/build.txt 2>&1; echo "BUILD EXIT $?" >> out/build.txt
+          [ -f out/astra-monitor.apk ] && ( set -x
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+            S=$ANDROID_HOME/cmdline-tools/latest/bin; A=$ANDROID_HOME/platform-tools/adb
+            yes | $S/sdkmanager --licenses >/dev/null; $S/sdkmanager --install emulator platform-tools 'system-images;android-34;google_apis;x86_64' | tail -1
+            echo no | $S/avdmanager create avd -n t -k 'system-images;android-34;google_apis;x86_64' -d pixel_5
+            $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect >/dev/null 2>&1 &
+            P=pl.laz94.astra
+            timeout 300 $A wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; sleep 10
+            $A install -g out/astra-monitor.apk; $A logcat -c
+            $A shell am start -W -n $P/.Main; sleep 25; $A exec-out screencap -p > out/1.png
+            $A shell dumpsys activity services $P | grep -E 'ServiceRecord|isForeground|types' 
+            $A shell input keyevent HOME; sleep 4; $A shell cmd statusbar expand-notifications; sleep 3; $A exec-out screencap -p > out/2.png
+            $A shell cmd statusbar collapse; $A shell am start -W -n $P/.Main; sleep 3; $A shell input keyevent BACK; sleep 2
+            $A shell pidof $P; $A logcat -d -s AndroidRuntime:E Astra:V chromium:E ActivityManager:W | tail -80
+          ) > out/emulator.txt 2>&1
+          exit 0
+      - name: Publish to branch apk
+        run: |
+          cd out; git init -q -b apk; git add -A; git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Збірка $GITHUB_RUN_NUMBER"
+          git push -qf https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY apk
