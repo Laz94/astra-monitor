@@ -42,6 +42,7 @@ public class Main extends Activity {
     });
     web.addJavascriptInterface(new Bridge(), "AstraNative"); web.loadUrl(HOME);
     List<String> ask = new ArrayList<>(); if (Build.VERSION.SDK_INT >= 31) ask.add(Manifest.permission.BLUETOOTH_CONNECT); if (Build.VERSION.SDK_INT >= 33) ask.add(Manifest.permission.POST_NOTIFICATIONS);
+    for (Iterator<String> i = ask.iterator(); i.hasNext(); ) if (checkSelfPermission(i.next()) == android.content.pm.PackageManager.PERMISSION_GRANTED) i.remove();
     if (!ask.isEmpty()) requestPermissions(ask.toArray(new String[0]), 1);
   }
   @Override public void onRequestPermissionsResult(int c, String[] p, int[] g) { super.onRequestPermissionsResult(c, p, g); Watch.start(this, false); }
