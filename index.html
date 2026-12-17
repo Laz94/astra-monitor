@@ -97,7 +97,7 @@ details{border-bottom:1px solid var(--line)}details:last-child{border:0}summary{
 <button class="btn pri w" id="scan" style="min-height:54px;border-radius:18px;font-size:17px">Зчитати помилки</button><div id="errs" style="margin-top:16px"></div>
 <button class="btn w" id="clr" hidden>Стерти помилки</button>
 <h2>Готовність до техогляду</h2><div class="grp" id="ready"><p class="mut" style="padding:8px 0">З'явиться після зчитування.</p></div>
-<p class="mut sm" style="margin-top:14px">ABS, подушки й кузов цей адаптер стандартним способом не читає.</p>
+<h2>Інші блоки</h2><div class="panel"><p style="margin-top:0">Гальма, кермо, фари й кузов: номер, прошивка й помилки.</p><button class="btn w" id="mods">Перевірити всі блоки</button><div id="modR"></div></div>
 </section>
 
 <style>.sw{display:flex;gap:12px;flex-wrap:wrap}.sw button{width:44px;height:44px;border-radius:50%;border:2px solid #ffffff2e}.sw .on{outline:3px solid var(--acc);outline-offset:3px}</style>
@@ -108,7 +108,7 @@ details{border-bottom:1px solid var(--line)}details:last-child{border:0}summary{
 <h2>Збережені поїздки</h2><div class="grp" id="trips"></div></div>
 <div id="m-tool"><h2 style="margin-top:8px">Запис логу</h2><div class="panel"><p id="logS">Запис вимкнено.</p><div class="btns"><button class="btn" id="logB">Почати запис</button><button class="btn" id="logC">Забрати CSV</button></div></div>
 <h2>Адаптер</h2><div class="panel"><div id="adp" class="mut">Не підключено.</div><button class="btn w" id="probe">Перевірити коди DPF</button><div id="prR"></div></div>
-<h2>Свої датчики</h2><div class="grp" id="cust"></div><button class="btn w" id="addP">Додати датчик за кодом</button>
+<h2>Пошук прихованих даних</h2><div class="panel"><p class="mut sm" style="margin-top:0">Питає блок двигуна про понад 2000 кодів і записує, на які він відповів. Триває кілька хвилин, авто має стояти. Лише читання.</p><p id="scT" hidden></p><div class="btns"><button class="btn" id="scB">Почати пошук</button><button class="btn" id="scC">Забрати результат</button></div></div><h2>Свої датчики</h2><div class="grp" id="cust"></div><button class="btn w" id="addP">Додати датчик за кодом</button>
 <h2>Термінал</h2><div class="panel"><p class="mut sm" style="margin-top:0">Лише команди читання: AT, 01, 02, 03, 07, 09, 0A, 22.</p><div class="row"><input id="cmd" placeholder="010C" aria-label="Команда" autocapitalize="characters" autocomplete="off"><button class="btn" id="cmdB">Надіслати</button></div><pre id="out" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0;font-size:14px"></pre></div></div>
 <div id="m-set"><h2 style="margin-top:8px">Вигляд авто</h2><div class="panel"><div class="sw" id="sw"></div><input type="file" accept="image/*" id="phF" hidden><div class="btns"><button class="btn" id="phB">Поставити своє фото</button><button class="btn" id="phX">Прибрати фото</button></div><p class="mut sm">Фото лишається тільки в цьому телефоні.</p></div>
 <h2>Дані</h2><div class="panel"><label style="margin-top:0">Шкала сажі<select id="sScale"><option value="1">Байт = відсоток (0–100)</option><option value="0.392157">Байт × 100 / 255</option></select></label><label>Звук при регенерації та перегріві<select id="sSnd"><option value="1">Увімкнено</option><option value="0">Вимкнено</option></select></label><label>Об'єм бака, л<input id="sTank" inputmode="numeric"></label><button class="btn w" id="wipe">Очистити історію</button></div>
@@ -136,7 +136,7 @@ const S=[
 ['rpm','Оберти','об/хв',['010C'],b=>w(b)/4,0,5000,0,1,'Двигун','Швидкість обертання колінвала. На прогрітому двигуні холості зазвичай близько 750–900. Під час регенерації можуть бути вищими.'],
 ['speed','Швидкість','км/год',['010D'],b=>b[0],0,200,0,1,'Двигун','Швидкість за даними блока двигуна. Спідометр зазвичай показує трохи більше.'],
 ['cool','Двигун','°C',['0105'],b=>b[0]-40,-20,120,0,2,'Двигун','Робоча температура приблизно 80–100 °C. Якщо на трасі тримається нижче 75, підозра на термостат, і DPF тоді гірше випалюється.',v=>v>108?['bad','Перегрів: зупинись і дай охолонути']:v>103?['warn','Гарячіше за звичне']:v<70?['warn','Ще не прогрітий']:['ok','Робоча температура']],
-['oilT','Олива','°C',['015C'],b=>b[0]-40,-20,140,0,2,'Двигун','Олива гріється довше за охолоджувальну рідину. До 60–70 °C краще не давати великих обертів.',v=>v>130?['bad','Надто гаряча']:v<60?['warn','Ще холодна']:['ok','Норма']],
+['oilT','Олива','°C',['015C','22005C','221154'],b=>b[0]-40,-20,140,0,2,'Двигун','Олива гріється довше за охолоджувальну рідину. До 60–70 °C краще не давати великих обертів.',v=>v>130?['bad','Надто гаряча']:v<60?['warn','Ще холодна']:['ok','Норма']],
 ['load','Навантаження','%',['0104'],b=>b[0]/2.55,0,100,0,1,'Двигун','Яку частку можливого моменту двигун віддає зараз.'],
 ['pedal','Педаль газу','%',['0149'],b=>b[0]/2.55,0,100,0,1,'Двигун','Положення педалі. Відпущена може показувати близько 15%, це нормально.'],
 ['run','Час роботи','хв',['011F'],b=>w(b)/60,0,120,0,3,'Двигун','Скільки двигун працює від запуску.'],
@@ -158,8 +158,57 @@ const S=[
 ['avg','Середня відстань між регенераціями','км',['223278'],b=>big(b),0,1000,0,3,'DPF','Середній інтервал. Цей код підтверджений не на всіх двигунах.'],
 ['regen','Регенерація','',['2220FA'],b=>b[0]&1,0,1,0,2,'DPF','Чи активний зараз випал сажі або запит на нього.'],
 ['dp','Перепад тиску','кПа',['2220F4','223273'],(b,c)=>c==='2220F4'?sg(b[0]):b[0],0,40,0,2,'DPF','Різниця тиску до і після фільтра. На холостих має бути малою. Високий перепад одразу після регенерації може означати багато попелу.'],
-['dpT','Температура в DPF','°C',['017C','2220F8'],(b,c)=>c==='017C'?(b[0]&1?w(b,1)/10-40:null):w(b)/10-40,0,750,0,2,'DPF','Під час випалу зазвичай близько 550–650 °C. Код 2220F8 показує середню на вході за регенерацію.'],
+['dpT','Температура в DPF','°C',['017C'],b=>b[0]&1?w(b,1)/10-40:null,0,750,0,2,'DPF','Під час випалу зазвичай близько 550–650 °C.'],
 ].map(([id,n,u,c,f,lo,hi,d,pr,g,info,st])=>({id,n,u,c,f,lo,hi,d,pr,g,info,st}));
+/* Додаткові: x=1 офіційні OBD, x=2 коди Opel/GM зі списків власників (показуємо лише ті, на які блок відповів правдоподібно) */
+const bit=(b,n,f)=>b[0]>>n&1?f(b):null,pc=x=>x/2.55,T=x=>x-40,W=i=>b=>w(b,i),Lb=i=>b=>((b[i]*256+b[i+1])*65536+b[i+2]*256+b[i+3]);
+S.push(...[
+['pedE','Педаль газу, датчик 2','%',['014A'],b=>pc(b[0]),0,100,0,3,'Двигун','Другий датчик педалі. Має бути приблизно вдвічі меншим за перший.',1],
+['tqR','Задане навантаження','% моменту',['0161'],b=>b[0]-125,-125,130,0,2,'Двигун','Який момент просить водій, у відсотках від еталонного.',1],
+['tqA','Фактичний момент','%',['0162'],b=>b[0]-125,-125,130,0,2,'Двигун','Момент, який двигун віддає зараз, у відсотках від еталонного.',1],
+['tqF','Еталонний момент','Н·м',['0163'],b=>w(b),0,1000,0,3,'Двигун','Стала величина, від якої рахуються відсотки моменту.',1],
+['nm','Момент двигуна','Н·м',['22203F'],b=>w(b)/4,0,500,0,2,'Двигун','Розрахунковий момент на колінвалі.',2],
+['hp','Потужність зараз','к.с.',[],null,0,160,0,2,'Двигун','Рахується з моменту й обертів.',1],
+['runT','Двигун працював усього','год',['017F'],b=>bit(b,0,b=>Lb(1)(b)/3600),0,60000,0,3,'Двигун','Лічильник блока двигуна. Після перепрошивки або заміни блока може починатись з нуля.',1],
+['idlT','З них на холостих','год',['017F'],b=>bit(b,1,b=>Lb(5)(b)/3600),0,60000,0,3,'Двигун','Скільки годин двигун стояв на холостих.',1],
+['oilL','Ресурс оливи','%',['1A6D','224DC0','22119F'],(b,c)=>c==='22119F'?b[0]:pc(b.at(-1)),0,100,0,3,'Двигун','Розрахунок бортової системи. Після заміни оливи його скидають вручну, інакше цифра неправдива.',2],
+['oilP','Тиск оливи','бар',['222345','221C1B'],b=>b[0]*.04,0,10,1,2,'Двигун','На холостих прогрітого двигуна менший, з обертами росте. Можливо, блок показує розрахункове значення, а не датчик.',2],
+['warm','Прогрівів після стирання помилок','',['0130'],b=>b[0],0,255,0,3,'Двигун','Лічильник зупиняється на 255.',1],
+['milD','Пробіг із Check Engine','км',['0121'],b=>w(b),0,65535,0,3,'Двигун','Скільки проїхали з увімкненою лампою.',1],
+['iat1','Повітря після фільтра','°C',['0168'],b=>bit(b,0,b=>T(b[1])),-40,215,0,2,'Повітря','Перший датчик температури на впуску.',1],
+['iat2','Повітря після інтеркулера','°C',['0168','222006'],(b,c)=>c==='0168'?bit(b,1,b=>T(b[2])):T(b[0]),-40,215,0,2,'Повітря','Під навантаженням росте. Якщо значно гарячіше за вулицю на трасі, варто глянути інтеркулер.',1],
+['cac1','Інтеркулер, вхід','°C',['0177','2230AD'],(b,c)=>c==='0177'?bit(b,0,b=>T(b[1])):T(b[0]),-40,215,0,2,'Повітря','Температура повітря біля інтеркулера.',1],
+['cac2','Інтеркулер, вихід','°C',['0177','2230AE'],(b,c)=>c==='0177'?bit(b,1,b=>T(b[2])):T(b[0]),-40,215,0,2,'Повітря','Температура повітря після інтеркулера.',1],
+['bstR','Наддув заданий','бар',['0170','22328A'],(b,c)=>c==='0170'?bit(b,0,b=>w(b,1)/3200-1.01):w(b)/1e4-1.01,-1.02,3,2,2,'Повітря','Який наддув просить блок. Порівнюй із фактичним: стійка різниця під газом означає витік або проблему з турбіною.',1],
+['bstA','Наддув фактичний','бар',['0170','2220E3'],(b,c)=>c==='0170'?bit(b,1,b=>w(b,3)/3200-1.01):w(b)/1e4-1.01,-1.02,3,2,2,'Повітря','Наддув за окремим кодом блока.',1],
+['vgtR','Геометрія турбіни, задана','%',['0171'],b=>bit(b,0,b=>pc(b[1])),0,100,0,2,'Повітря','Задане положення лопаток турбіни.',1],
+['vgtA','Геометрія турбіни, фактична','%',['0171','221543'],(b,c)=>c==='0171'?bit(b,1,b=>pc(b[2])):pc(b[0]),0,100,0,2,'Повітря','Має йти слідом за заданою без затримок.',1],
+['egrP','EGR, фактичне положення','%',['0169','221152'],(b,c)=>c==='0169'?bit(b,1,b=>pc(b[2])):pc(b[0]),0,100,0,2,'Повітря','Порівнюй із заданим відкриттям. Якщо не рухається, клапан закоксувався.',1],
+['egrE','EGR, відхилення','%',['012D'],b=>b[0]/1.28-100,-100,100,0,3,'Повітря','На заглушеному двигуні може показувати 99%, це нормально.',1],
+['flR','Заслінка впуску, задана','%',['016A'],b=>bit(b,0,b=>pc(b[1])),0,100,0,2,'Повітря','Керування потоком повітря на впуску.',1],
+['flA','Заслінка впуску, положення','%',['016A'],b=>bit(b,1,b=>pc(b[2])),0,100,0,2,'Повітря','Фактичне положення заслінки.',1],
+['railR','Тиск у рампі заданий','бар',['016D'],b=>bit(b,0,b=>w(b,1)/10),0,2500,0,2,'Паливо','Порівнюй із фактичним: відставання під газом вказує на фільтр, насос або форсунки.',1],
+['fT','Температура пального','°C',['016D','223218'],(b,c)=>c==='016D'?bit(b,2,b=>T(b[5])):b[0]/2,-40,140,0,3,'Паливо','Температура дизеля в системі.',1],
+['fL','Пального в баку','л',['22132A'],b=>w(b)/64,0,80,1,3,'Паливо','Залишок у літрах за даними блока.',2],
+['soi','Кут впорскування','°',['015D'],b=>w(b)/128-210,-210,302,1,2,'Паливо','Момент початку впорскування відносно верхньої точки.',1],
+...[1,2,3,4].map(n=>['bal'+n,'Корекція форсунки '+n,'мм³',['22'+(0x162E+n).toString(16).toUpperCase()],b=>w(b)/64-512,-20,20,2,2,'Форсунки','Скільки пального блок додає чи віднімає для рівної роботи. Дивись на прогрітих холостих: важлива різниця між циліндрами, а не сама цифра.',2]),
+['acP','Тиск кондиціонера','бар',['221564'],b=>b[0]*.1393,0,36,1,3,'Електрика','Тиск у контурі високого тиску.',2],
+['fan','Вентилятор радіатора','%',['2213AF','223812'],b=>pc(b[0]),0,100,0,2,'Електрика','Команда на вентилятор. Часто вмикається під час регенерації.',2],
+...[1,2,3,4].map(n=>['egt'+n,'Вихлоп, датчик '+n,'°C',['0178'],b=>bit(b,n-1,b=>w(b,n*2-1)/10-40),-40,1100,0,2,'DPF','Температура вихлопних газів. Під час випалу перед фільтром близько 550–650 °C.',1]),
+['dpF','Розрахунковий потік DPF','кПа',['2220F5'],b=>b[0]/100,0,2.55,2,2,'DPF','У OPL Monitor це Calculated DPF Flow.',2],
+['dpV','Датчик перепаду, напруга','В',['223035'],b=>b[0]*5.5/255,0,5.5,2,2,'DPF','Напруга датчика тиску DPF. Рівний нуль на заведеному двигуні підозрілий, якщо інші програми теж показують нуль.',2],
+['dpO','Перепад тиску (OBD)','кПа',['017A'],b=>bit(b,0,b=>{const v=w(b,1);return(v>32767?v-65536:v)/100}),-100,330,2,2,'DPF','Різниця тиску до і після фільтра за офіційним кодом.',1],
+['o2','Кисень у вихлопі','%',['2220FD'],b=>(b[0]*33.55+b[1]*.13)/255-12,-12,22,1,2,'DPF','На холостих багато кисню, близько 15–18%. Під час регенерації менше.',2],
+['o22','Кисень у вихлопі, датчик 2','%',['2223AD'],b=>(b[0]*33.55+b[1]*.13)/255-12,-11.9,22,1,2,'DPF','Другий датчик кисню, якщо він є.',2],
+['rgT','Середній час регенерації','с',['22327A'],b=>big(b),0,7200,0,3,'DPF','Повний випал частіше триває 10–15 хвилин. Короткий середній час натякає на переривання.',2],
+['rgA','Середня температура випалу','°C',['2220F8','223279'],b=>w(b)/10-40,0,900,0,3,'DPF','Середня температура на вході у фільтр під час регенерацій. Добре, коли близько 550–650 °C.',2],
+['rgI','Перервані регенерації','',['223047'],b=>big(b),0,65535,0,3,'DPF','Лічильник незавершених випалів, якщо блок його веде.',2],
+['rgD','Пробіг після заміни DPF','км',['223276'],b=>big(b),0,1e6,0,3,'DPF','Від останньої заміни або скидання фільтра.',2],
+['rg8','Випал активний (OBD)','',['018B'],b=>bit(b,0,b=>b[1]&1),0,1,0,2,'DPF','1 означає, що випал іде.',1],
+['rgP','До порогу регенерації','%',['018B'],b=>bit(b,2,b=>pc(b[2])),0,100,0,2,'DPF','На 100% блок запускає випал.',1],
+['odo','Пробіг','км',['01A6'],b=>big(b.slice(0,4))/10,1,2e6,0,3,'Двигун','Пробіг у блоці двигуна.',1],
+].map(([id,n,u,c,f,lo,hi,d,pr,g,info,x])=>({id,n,u,c,f,lo,hi,d,pr,g,info,x})));
+const GI={'Двигун':'gau','Повітря':'air','Паливо':'fuel','Електрика':'volt','DPF':'dpf','Форсунки':'fuel'},has=s=>V[s.id]||pick[s.id];
 const custom=store.get('custom',[]);
 const mkCust=o=>({id:'c_'+o.code,n:o.n,u:o.u,c:[o.code],f:b=>calc(o.f,b),lo:0,hi:+o.hi||100,d:1,pr:2,g:'Свої',info:'Твій датчик. Код '+o.code+', формула '+o.f+'.',cust:1});
 custom.forEach(o=>S.push(mkCust(o)));
@@ -179,9 +228,10 @@ function put(id,v,t=Date.now()){if(v==null||!isFinite(v))return;V[id]={v,t};cons
 const fmt=(s,v)=>v==null?'—':s.id==='regen'?(v?'Йде':'Ні'):v.toLocaleString('uk-UA',{minimumFractionDigits:s.d,maximumFractionDigits:s.d});
 const judge=s=>{const v=val(s.id);return v==null||!s.st?['','']:s.st(v)};
 function derive(){const m=val('map');if(mode==='on'&&m!=null)put('boost',(m-(val('baro')??101))/100);
+ if(mode==='on'){const n=val('nm')??(val('tqA')!=null&&val('tqF')?val('tqA')*val('tqF')/100:null);if(n!=null&&val('rpm')!=null)put('hp',Math.max(0,n*val('rpm')/7023.5))}
  if(mode==='on'&&!pick.rate){const a=val('maf'),l=val('lam');est=a!=null&&l>.5;if(est)put('rate',val('rpm')>300?(l>1.98&&val('load')<2?0:a*3600/(14.5*l*835)):0)}}
 /* ---- ELM327 ---- */
-let link=null,buf='',wait=null,chain=Promise.resolve(),proto='6',pick={},loop=0,info={};
+let hold=0,link=null,buf='',wait=null,chain=Promise.resolve(),proto='6',pick={},loop=0,info={};
 const enc=new TextEncoder(),dec=new TextDecoder();
 const SV=['e7810a71-73ae-499d-8c15-faa9aef0c3f2','0000fff0-0000-1000-8000-00805f9b34fb','0000ffe0-0000-1000-8000-00805f9b34fb','000018f0-0000-1000-8000-00805f9b34fb','49535343-fe7d-4ae5-8fa9-9fafd205e455'];
 const rx=s=>{buf+=s.replace(/\0/g,'');if(buf.includes('>')){const r=buf.slice(0,buf.indexOf('>'));buf='';wait?.(r)}};
@@ -217,7 +267,7 @@ function parse(txt){const n=proto==='7'||proto==='9'?8:3,open={},out=[];
   else if(k===1)open[id]={len:(b[0]&15)*256+b[1],b:b.slice(2)};
   else if(k===2&&open[id]){const o=open[id];o.b.push(...b.slice(1));if(o.b.length>=o.len){out.push({id,b:o.b.slice(0,o.len)});delete open[id]}}}
  return out}
-async function ask(code,ms){const r=await raw(/^01/.test(code)&&!/^01(7C|78|00|20|40|60|80)$/.test(code)?code+'1':code,ms),m=parseInt(code.slice(0,2),16)+64,k=m===98?3:2,want=code.slice(2,2+(k-1)*2);
+async function ask(code,ms){const r=await raw(/^01[0-5]/.test(code)&&!/^01[024]0$/.test(code)?code+'1':code,ms),m=parseInt(code.slice(0,2),16)+64,k=m===98?3:2,want=code.slice(2,2+(k-1)*2);
  for(const x of parse(r))if(x.b[0]===m&&x.b.slice(1,k).map(h=>h.toString(16).padStart(2,'0')).join('').toUpperCase()===want&&x.b.length>k)return x.b.slice(k);return null}
 async function connect(kind){
  closeSh();try{ac=new(window.AudioContext||webkitAudioContext)()}catch{}
@@ -231,22 +281,22 @@ async function connect(kind){
    if(!parse(a).length)throw Error('Адаптер працює, але авто мовчить. Увімкни запалювання і спробуй ще раз.');
    if(!'68'.includes(proto))throw Error('Протокол цього авто не підтримується.');await raw('ATSH7E0');
    info.name=link.name;info.proto=proto;const sup=new Set();
-   for(const base of[0,32,64,96]){const b=await ask('01'+base.toString(16).padStart(2,'0').toUpperCase());if(!b)break;b.slice(0,4).forEach((x,i)=>{for(let j=0;j<8;j++)if(x&(128>>j))sup.add(base+i*8+j+1)});if(!sup.has(base+32))break}
-   info.sup=sup;pick={};
+   for(const base of[0,32,64,96,128,160]){const b=await ask('01'+base.toString(16).padStart(2,'0').toUpperCase());if(!b)break;b.slice(0,4).forEach((x,i)=>{for(let j=0;j<8;j++)if(x&(128>>j))sup.add(base+i*8+j+1)});if(!sup.has(base+32))break}
+   info.sup=sup;pick={};let told=0;
    for(const s of S)for(const c of s.c){if(c==='ATRV'){pick[s.id]=c;break}
-    if(c.startsWith('01')){if(sup.has(parseInt(c.slice(2),16))){pick[s.id]=c;break}continue}
-    const b=await ask(c).catch(()=>null);if(b){pick[s.id]=c;break}}
+    if(c.startsWith('01')){if(sup.has(parseInt(c.slice(2),16))){if(s.x){const b=await ask(c).catch(()=>null);let v;try{v=b&&s.f(b,c)}catch{}if(v==null||!isFinite(v))continue}pick[s.id]=c;break}continue}
+    if(s.x&&!told){told=1;status('off','Адаптер знайдено','Шукаю всі датчики…')}const b=await ask(c).catch(()=>null);if(b){if(s.x){let v;try{v=s.f(b,c)}catch{}if(v==null||!isFinite(v)||v<s.lo||v>s.hi)continue}pick[s.id]=c;break}}
    const vb=await ask('0902',4000).catch(()=>null);if(vb)info.vin=String.fromCharCode(...vb.filter(x=>x>31)).slice(-17)});
   V={};H={};mode='on';trip=newTrip();lastReg=null;snapDone=0;rec=null;errData=null;$('errs').innerHTML='';$('clr').hidden=true;status();showAdp();render(true);poll(++loop);awake();
   toast('Підключено. Датчиків: '+Object.keys(pick).length)
  }catch(e){const l=link;link=null;try{l?.close()}catch{}mode='demo';status();sheet(`<h1>Не вдалося підключитись</h1><p>${esc(e.message)}</p><p class="mut">Перевір, чи закриті Car Scanner і OPL Monitor: адаптер тримає лише одне з'єднання.</p><button class="btn pri w" data-x>Зрозуміло</button>`)}}
 const awake=()=>{if(mode==='on'&&!document.hidden)navigator.wakeLock?.request('screen').catch(()=>{})};document.addEventListener('visibilitychange',awake);
 function lost(){if(!link)return;link=null;loop++;wait=null;if(mode!=='on')return;endTrip(true);mode='off';status();render(true);toast('Зв\'язок з адаптером втрачено')}
-async function poll(me){const due={},bad={};while(me===loop&&link){
+async function poll(me){const due={},bad={};while(me===loop&&link){if(hold){await sleep(200);continue}
   const now=Date.now(),act=S.filter(s=>pick[s.id]).sort((a,b)=>(due[a.id]||0)-(due[b.id]||0)),s=act[0];if(!s){await sleep(500);continue}
   if((due[s.id]||0)>now){await sleep(Math.min(200,due[s.id]-now));continue}
-  const gap=[0,150,1500,12000][tab==='dpf'&&s.g==='DPF'?1:s.pr];
-  try{const c=pick[s.id];if(c==='ATRV'){const v=parseFloat((await excl(()=>raw(c))).match(/\d+\.\d+/)?.[0]);put(s.id,v)}else{const b=await excl(()=>ask(c));if(b){put(s.id,s.f(b,c));bad[s.id]=0}else bad[s.id]=(bad[s.id]||0)+1}}catch{bad[s.id]=(bad[s.id]||0)+1}
+  const see=tab==='dpf'&&s.g==='DPF'||tab==='data'||open===s.id||cfg.fav.includes(s.id),gap=s.x?(open===s.id?300:see?s.pr===3?15000:2500:40000):[0,150,1500,12000][tab==='dpf'&&s.g==='DPF'?1:s.pr];
+  try{const c=pick[s.id];if(c==='ATRV'){const v=parseFloat((await excl(()=>raw(c))).match(/\d+\.\d+/)?.[0]);put(s.id,v)}else{const b=await excl(()=>ask(c));if(b)for(const z of act)if(pick[z.id]===c){put(z.id,z.f(b,c));bad[z.id]=0;if(z!==s)due[z.id]=Date.now()+(z.x?2500:1500)}if(!b)bad[s.id]=(bad[s.id]||0)+1;if(0){}else bad[s.id]=(bad[s.id]||0)+1}}catch{bad[s.id]=(bad[s.id]||0)+1}
   due[s.id]=Date.now()+gap*(bad[s.id]>3?20:1);if(me===loop&&link&&S.every(s=>!V[s.id]||Date.now()-V[s.id].t>20000)&&Object.values(bad).some(x=>x>8)){const l=link;lost();try{l.close()}catch{}}}}
 /* ---- демо ---- */
 let dt0=Date.now();
@@ -374,16 +424,36 @@ $('scan').onclick=async()=>{const B=$('scan');if(mode==='off')return toast('Сп
  errData=r;$('errs').innerHTML=(r.length?r.map(e=>{const n=dName(e.c);return`<div class="dtc"><div class="row"><span class="num">${e.c}</span><span class="chip">${esc(e.k)}</span></div><p><b>${n[0]}</b></p><p class="mut sm">${n[1]}</p><a class="sm" target="_blank" rel="noopener" href="https://www.google.com/search?q=${e.c}+Opel+Astra+J+1.6+CDTI">Шукати ${e.c} для Astra J</a></div>`}).join(''):'')+(fz?.length?`<p class="mut">Стан у момент помилки: ${fz.join(', ')}.</p>`:'')+(mode==='demo'?'<p class="mut sm">Приклад із демо, не з твоєї машини.</p>':'');
  $('clr').hidden=!r.length;if(mon)ready(mon);$('eR').style.setProperty('--c',r.length?'var(--warn)':'var(--ok)');$('eI').setAttribute('d',r.length?N[3][2]:'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4');$('eT').textContent=r.length?'Знайдено помилок: '+r.length:'Помилок немає';$('eS').textContent=r.length?'Нижче пояснення і з чого почати.':'Блок двигуна відповів, кодів не зберігає.';
  }catch(e){$('errs').innerHTML=`<p class="bad">${esc(e.message||'Не вдалося зчитати')}</p>`}$('eR').className='';B.disabled=false;B.textContent='Зчитати ще раз'};
+/* GMLAN: запит 24X, відповідь 64X, список помилок окремими кадрами 54X. Лише читання. */
+const MODS=[['Гальма (ABS)',0x243],['Кермо (EPS)',0x242],['Фари',0x249],['Кузов (BCM)',0x241]],hx=n=>n.toString(16).toUpperCase().padStart(3,'0');
+$('mods').onclick=async()=>{if(mode!=='on')return toast('Спершу підключи адаптер');if(val('speed')>0)return toast('Спершу зупинись');const B=$('mods');B.disabled=true;hold=1;const out=[];
+ try{await excl(async()=>{try{for(const[n,id]of MODS){B.textContent='Читаю: '+n+'…';const o={n};out.push(o);
+   for(const c of['ATSH'+hx(id),'ATCRA'+hx(id+0x400),'ATFCSH'+hx(id),'ATFCSD300000','ATFCSM1'])await raw(c);
+   const rd=async d=>{const x=parse(await raw('1A'+d)).find(x=>x.b[0]===0x5A&&x.b[1]===parseInt(d,16));return x&&x.b.slice(2)};
+   let b=await rd('CB')||await rd('CC');if(b?.length>=4)o.pn=big(b.slice(0,4));b=await rd('C1');if(b?.length>=4)o.sw=big(b.slice(0,4));b=await rd('99');if(b?.length>=4)o.dt=b.slice(0,4).map(x=>x.toString(16).padStart(2,'0')).join('').replace(/(....)(..)(..)/,'$3.$2.$1');
+   await raw('ATCAF0');await raw('ATCRA'+hx(id+0x300));await raw('ATST96');const t=await raw('03A98112',6000);await raw('ATCAF1');await raw('ATST32');
+   o.raw=t.trim();o.e=[];for(let l of t.toUpperCase().split(/[\r\n]+/)){l=l.replace(/\s/g,'');if(!l.startsWith(hx(id+0x300)+'81')||l.length<13)continue;const y=l.slice(5).match(/../g).map(x=>parseInt(x,16));o.ok=1;if(y[0]||y[1])o.e.push(dtc(y[0],y[1])+'-'+y[2].toString(16).padStart(2,'0').toUpperCase())}}
+  }finally{for(const c of['ATCAF1','ATST32','ATFCSM0','ATAR','ATSH7E0'])await raw(c).catch(()=>{})}})}catch(e){toast(e.message)}
+ hold=0;B.disabled=false;B.textContent='Перевірити ще раз';
+ $('modR').innerHTML=out.map(o=>`<div class="li"><span>${o.n}<small>${o.pn?'№ '+o.pn:'Номер не прочитано'}${o.sw?', ПЗ '+o.sw:''}${o.dt?', прошито '+o.dt:''}</small>${o.e?.length?`<small class="warn">${o.e.join(', ')}</small>`:''}</span><b class="${o.ok?o.e.length?'warn':'ok':'mut'}">${o.ok?o.e.length?'Помилок: '+o.e.length:'Без помилок':'Помилки не прочитано'}</b></div>`).join('')+'<p class="mut sm">Перший раз звір номери й помилки з OPL Monitor.</p>'};
 function ready([a,b,c,d]){const L=[['Пропуски запалення',b&1,b&16],['Паливна система',b&2,b&32],['Компоненти',b&4,b&64],...(b&8?[['Каталізатор NMHC',1],['NOx / SCR',2],['Наддув',8],['Датчик вихлопу',32],['Сажовий фільтр',64],['EGR',128]]:[['Каталізатор',1],['Лямбда-зонд',32],['EGR',128]]).map(([n,m])=>[n,c&m,d&m])].filter(x=>x[1]);
  $('ready').innerHTML=`<div class="li"><span>Лампа Check Engine</span><b class="${a&128?'bad':'ok'}">${a&128?'Горить':'Не горить'}</b></div>`+L.map(x=>`<div class="li"><span>${x[0]}</span><b class="${x[2]?'warn':'ok'}">${x[2]?'Ще не завершено':'Готово'}</b></div>`).join('')+'<p class="mut sm">Після стирання помилок ці тести обнуляються і проходять самі за кілька поїздок.</p>'}
 $('clr').onclick=()=>{if(mode==='demo')return toast('У демо нічого стирати');if(val('rpm')>0)return toast('Заглуши двигун, запалювання лиши увімкненим');
  sheet(`<h1>Стерти помилки?</h1><p>Згасне Check Engine, зітруться стан у момент помилки й тести готовності. Повернути їх не можна. Причину це не усуває: якщо вона є, код повернеться.</p><p class="mut">Спершу скопіюй звіт, якщо їдеш у сервіс.</p><div class="btns"><button class="btn" data-x>Скасувати</button><button class="btn dan" id="clrY">Стерти</button></div>`);
  $('clrY').onclick=async()=>{closeSh();try{const ok=await excl(async()=>{await raw('ATSH7DF');try{return parse(await raw('04',6000)).some(x=>x.b[0]===0x44)}finally{await raw('ATSH7E0')}});toast(ok?'Стерто. Зчитую ще раз':'Блок відмовив у стиранні');if(ok)$('scan').click()}catch(e){toast(e.message)}}};
 /* ---- адаптер, свої датчики, термінал ---- */
-function showAdp(){$('adp').innerHTML=mode==='on'?`${esc(info.name)}<br>${esc(info.ver||'')}<br>Протокол CAN, №${esc(info.proto)}. Датчиків доступно: ${Object.keys(pick).length} із ${S.length-1}.${info.vin?'<br>VIN: '+esc(info.vin):''}`:'Не підключено.'}
+function showAdp(){$('adp').innerHTML=mode==='on'?`${esc(info.name)}<br>${esc(info.ver||'')}<br>Протокол CAN, №${esc(info.proto)}. Датчиків доступно: ${Object.keys(pick).length}.${info.vin?'<br>VIN: '+esc(info.vin):''}`:'Не підключено.'}
 $('probe').onclick=async()=>{if(mode!=='on')return toast('Спершу підключи адаптер');$('prR').innerHTML='<p>Перевіряю…</p>';const o=[];for(const s of S.filter(s=>s.g==='DPF'))for(const c of s.c){const b=await excl(()=>ask(c)).catch(()=>null);o.push([s.n,c,b?b.map(x=>x.toString(16).padStart(2,'0')).join(' ').toUpperCase():'',b?fmt(s,s.f(b,c))+' '+s.u:'немає'])}
  $('prR').innerHTML=o.map(x=>`<div class="li"><span>${x[0]}<small>${x[1]}${x[2]?', байти '+x[2]:''}</small></span><b class="${x[2]?'ok':'mut'}">${esc(x[3])}</b></div>`).join('')+'<button class="btn w" id="prC">Скопіювати результат</button>';$('prC').onclick=()=>copy(o.map(x=>x.join(' | ')).join('\n'))};
 $('cmdB').onclick=async()=>{const c=$('cmd').value.toUpperCase().replace(/\s/g,'');if(!/^(AT(I|RV|DP|DPN|@1)|0[12][0-9A-F]{2,4}|0[37A]|09[0-9A-F]{2}|22[0-9A-F]{4})$/.test(c))return toast('Дозволені лише команди читання');if(mode!=='on')return toast('Спершу підключи адаптер');try{$('out').textContent=c+'\n'+(await excl(()=>raw(c,6000))).replace(/\r/g,'\n').trim()}catch(e){$('out').textContent=e.message}};
+let found=store.get('found',null),scan=0;const SB=[0x20,0x30,0x32,0x33,0x23,0x11,0x15,0x16,0x1C];
+const scTxt=t=>{$('scT').hidden=!t;$('scT').textContent=t||''};if(found)scTxt('Минулого разу знайдено кодів: '+found.r.length+'.');
+$('scB').onclick=async()=>{if(scan){scan=0;return}if(mode!=='on')return toast('Спершу підключи адаптер');if(val('speed')>0)return toast('Спершу зупинись');
+ scan=1;hold=1;$('scB').textContent='Зупинити';const R=[],t0=Date.now(),all=SB.length*256;let i=0,err=0;
+ for(const h of SB){for(let l=0;l<256&&scan&&link&&err<8;l++){const c='22'+(h*256+l).toString(16).toUpperCase().padStart(4,'0');try{const b=await excl(()=>ask(c));if(b)R.push([c,b.map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()]);err=0}catch{err++}
+  if(++i%16===0)scTxt(`Перевірено ${Math.round(i/all*100)}%, знайдено ${R.length}. Лишилось близько ${Math.max(1,Math.round((Date.now()-t0)/i*(all-i)/6e4))} хв.`)}}
+ hold=0;scan=0;$('scB').textContent='Почати пошук';found={t:Date.now(),r:R,v:S.filter(s=>V[s.id]).map(s=>s.n+': '+fmt(s,val(s.id))+' '+s.u)};store.set('found',found);scTxt(i<all?`Зупинено. Знайдено ${R.length}.`:`Готово. Знайдено кодів: ${R.length}.`)};
+$('scC').onclick=()=>found?.r.length?copy('Astra Монітор, знайдені коди, '+dstr(found.t)+'\n'+found.r.map(x=>x.join(' ')).join('\n')+'\n\nПоказники тоді:\n'+found.v.join('\n')):toast('Спершу запусти пошук');
 function drawCust(){$('cust').innerHTML=custom.length?custom.map((o,i)=>`<div class="li"><span>${esc(o.n)}<small>${esc(o.code)}, ${esc(o.f)}</small></span><button class="btn" data-del="${i}">Прибрати</button></div>`).join(''):'<p class="mut" style="padding:8px 0">Якщо знайдеш новий код Opel, додай його тут.</p>'}
 $('cust').onclick=e=>{const i=e.target.dataset.del;if(i==null)return;const id='c_'+custom[i].code;custom.splice(i,1);S.splice(S.findIndex(s=>s.id===id),1);delete pick[id];delete V[id];store.set('custom',custom);drawCust();render(true)};
 $('addP').onclick=()=>{sheet(`<h1>Новий датчик</h1><label>Назва<input id="pN" placeholder="Температура коробки"></label><label>Код (01XX або 22XXXX)<input id="pC" autocapitalize="characters" placeholder="22280D"></label><label>Формула, байти A, B, C, D<input id="pF" autocapitalize="characters" placeholder="A-40"></label><div class="btns"><label>Одиниця<input id="pU" placeholder="°C"></label><label>Максимум шкали<input id="pH" inputmode="numeric" placeholder="150"></label></div><div class="btns"><button class="btn" data-x>Скасувати</button><button class="btn pri" id="pS">Додати</button></div>`);
@@ -416,12 +486,12 @@ async function conSheet(){const spp=serialOk(),and=/Android/.test(navigator.user
 /* кнопка «Назад» на Android: спершу закриває вікно, потім вертає на головну */
 if(matchMedia('(display-mode:standalone)').matches){history.pushState(1,'');addEventListener('popstate',()=>{if(!$('sh').hidden)closeSh();else if(tab!=='car')go('car');else return history.back();history.pushState(1,'')})}
 const spark=(id,c)=>{const h=(H[id]||[]).slice(-70);if(h.length<3)return'';const v=h.map(x=>x[1]),a=Math.min(...v),b=Math.max(...v);if(b-a<(by(id).hi-by(id).lo)*.02)return'';const P=v.map((y,i)=>(i/(v.length-1)*100).toFixed(1)+' '+(40-(y-a)/(b-a)*32).toFixed(1)).join('L');return`<svg class="sp" viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"><path d="M${P}L100 46L0 46Z" fill="${c}" opacity=".16"></path><path d="M${P}" fill="none" stroke="${c}" stroke-width="1.6" vector-effect="non-scaling-stroke" opacity=".75"></path></svg>`};
-const tile=s=>{const v=val(s.id),[c]=judge(s);return`<button class="tile" data-s="${s.id}">${spark(s.id,col(c==='ok'?'':c))}<small>${ico(IM[s.id])}<span>${esc(s.n)}</span></small><span class="num ${c==='ok'?'':c}">${fmt(s,v)}<i>${esc(s.u)}</i></span></button>`};
-const line=s=>{const[c,t]=judge(s);return`<button class="li" data-s="${s.id}"><span class="ic">${ico(IM[s.id])}</span><span>${esc(s.n)}${t?`<small class="${c==='ok'?'':c}">${t}</small>`:''}</span><span class="num">${fmt(s,val(s.id))}<i>${esc(s.u)}</i></span></button>`};
+const tile=s=>{const v=val(s.id),[c]=judge(s);return`<button class="tile" data-s="${s.id}">${spark(s.id,col(c==='ok'?'':c))}<small>${ico(IM[s.id]||GI[s.g])}<span>${esc(s.n)}</span></small><span class="num ${c==='ok'?'':c}">${fmt(s,v)}<i>${esc(s.u)}</i></span></button>`};
+const line=s=>{const[c,t]=judge(s);return`<button class="li" data-s="${s.id}"><span class="ic">${ico(IM[s.id]||GI[s.g])}</span><span>${esc(s.n)}${t?`<small class="${c==='ok'?'':c}">${t}</small>`:''}</span><span class="num">${fmt(s,val(s.id))}<i>${esc(s.u)}</i></span></button>`};
 function chart(el,pts,lo,hi,col='var(--acc)'){const W=el.clientWidth||320,Hh=+el.getAttribute('height');el.setAttribute('viewBox',`0 0 ${W} ${Hh}`);if(pts.length<2){el.innerHTML=`<text x="0" y="24" fill="#98a2b3" font-size="14">Ще замало даних</text>`;return}
  const t0=pts[0][0],t1=pts.at(-1)[0],v0=Math.min(...pts.map(p=>p[1])),v1=Math.max(...pts.map(p=>p[1])),pd=v1-v0<.05?1:0,mn=lo??v0-pd,mx=hi??v1+pd,r=mx-mn||1,P=pts.map(p=>[(p[0]-t0)/(t1-t0||1)*(W-44)+2,Hh-8-(p[1]-mn)/r*(Hh-18)]),f=x=>r<4?x.toFixed(1).replace('.',','):Math.round(x);
  el.innerHTML=`<defs><linearGradient id="f_${el.id}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#4c9bff" stop-opacity=".38"/><stop offset="1" stop-color="#4c9bff" stop-opacity="0"/></linearGradient></defs><path d="M0 10H${W-40}M0 ${Hh/2}H${W-40}M0 ${Hh-8}H${W-40}" stroke="#fff" stroke-opacity=".08"/><path d="M${P.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}L${P.at(-1)[0].toFixed(1)} ${Hh-8}L2 ${Hh-8}Z" fill="url(#f_${el.id})"/><path d="M${P.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L')}" fill="none" stroke="${col}" stroke-width="2.200" stroke-linejoin="round"/><circle cx="${P.at(-1)[0]}" cy="${P.at(-1)[1]}" r="3.500" fill="#fff"/><text x="${W}" y="15" text-anchor="end" fill="#98a2b3" font-size="13">${f(mx)}</text><text x="${W}" y="${Hh-4}" text-anchor="end" fill="#98a2b3" font-size="13">${f(mn)}</text>`}
-function detail(id){const s=by(id);if(!s)return;sheet(`<div class="row"><h1>${esc(s.n)}</h1><button class="btn" data-x>Закрити</button></div><p class="num" id="xV" style="font-size:60px;font-weight:800;margin:12px 0 2px"></p><p id="xJ"></p><svg id="xC" height="140" width="100%" style="margin:14px 0 6px"></svg><p class="mut sm" id="xM"></p><p>${esc(s.info)}</p><button class="btn w" id="xF"></button>`);open=id;const fb=()=>$('xF').textContent=cfg.fav.includes(id)?'Прибрати з обраного':'Додати в обране';fb();$('xF').onclick=()=>{cfg.fav=cfg.fav.includes(id)?cfg.fav.filter(x=>x!==id):[...cfg.fav,id];saveCfg();fb();render(true)};drawDet()}
+function detail(id){const s=by(id);if(!s)return;sheet(`<div class="row"><h1>${esc(s.n)}</h1><button class="btn" data-x>Закрити</button></div><p class="num" id="xV" style="font-size:60px;font-weight:800;margin:12px 0 2px"></p><p id="xJ"></p><svg id="xC" height="140" width="100%" style="margin:14px 0 6px"></svg><p class="mut sm" id="xM"></p><p>${esc(s.info)}</p>${pick[id]?`<p class="mut sm">Код ${pick[id]}${/^(22|1A)/.test(pick[id])?'. Неофіційний, зі списків власників Opel і GM: звір з OPL Monitor.':''}</p>`:''}<button class="btn w" id="xF"></button>`);open=id;const fb=()=>$('xF').textContent=cfg.fav.includes(id)?'Прибрати з обраного':'Додати в обране';fb();$('xF').onclick=()=>{cfg.fav=cfg.fav.includes(id)?cfg.fav.filter(x=>x!==id):[...cfg.fav,id];saveCfg();fb();render(true)};drawDet()}
 function drawDet(){const s=by(open);if(!s)return;const[c,t]=judge(s),h=(H[open]||[]).slice(-500);$('xV').innerHTML=fmt(s,val(open))+` <span class="mut" style="font-size:24px;font-weight:500">${esc(s.u)}</span>`;$('xJ').className=c;$('xJ').textContent=t||(val(open)==null&&mode!=='demo'?'Авто не віддає це значення':'');chart($('xC'),h);if(h.length){const v=h.map(x=>x[1]);$('xM').textContent=`За цей час: мінімум ${fmt(s,Math.min(...v))}, максимум ${fmt(s,Math.max(...v))}${open==='rate'&&est?'. Значення розрахункове':''}`}}
 const setT=(i,t)=>{if($(i).textContent!==t)$(i).textContent=t},col=c=>({ok:'#3ddc97',warn:'#ffc24b',bad:'#ff5f57'}[c]||'#4c9bff');
 function morph(a,b){const x=[...a.childNodes],y=[...b.childNodes];y.forEach((n,i)=>{const o=x[i];if(!o)return a.append(n);if(o.nodeName!==n.nodeName||o.nodeType===1&&o.dataset?.s!==n.dataset?.s)return o.replaceWith(n);if(n.nodeType===3){if(o.data!==n.data)o.data=n.data;return}for(const t of n.attributes||[])if(o.getAttribute(t.name)!==t.value)o.setAttribute(t.name,t.value);morph(o,n)});x.slice(y.length).forEach(n=>n.remove())}
@@ -433,13 +503,13 @@ let gK='';
 function render(force){
  if(tab==='car'){const is=S.map(s=>[s,...judge(s)]).filter(x=>x[1]==='bad'||x[1]==='warn').sort((a,b)=>(a[1]==='bad'?0:1)-(b[1]==='bad'?0:1)),any=Object.keys(V).length;
   setT('vT',!any?'Чекаю на дані':is.length?is[0][2]:'Усе в нормі');$('vT').className=is[0]?.[1]||'';$('hero').style.setProperty('--g',is[0]?.[1]==='bad'?'#d8392f':is[0]?.[1]==='warn'?'#b9801c':'#2b74e0');setT('vS',!any?'Підключи адаптер або увімкни запалювання.':is.length>1?'Ще: '+is.slice(1).map(x=>x[0].n.toLowerCase()+', '+x[2].toLowerCase()).join('; ')+'.':is.length?is[0][0].n+'. Натисни на показник, щоб прочитати пояснення.':'Температура, зарядка й фільтр без зауважень.');
-  html($('homeTiles'),cfg.fav.map(by).filter(Boolean).map(tile).join(''))}
+  html($('homeTiles'),cfg.fav.map(by).filter(s=>s&&(mode!=='on'||has(s))).map(tile).join(''))}
  if(tab==='dpf'){const s=by('soot'),v=val('soot'),[c,t]=judge(s),a=val('avg'),d=val('dist');const cc=col(c==='ok'?'':c),gk=Math.round(v??-1)+cc;if(gk!==gK){gK=gk;gauge(v,cc)}html($('dSoot'),v==null?'—':fmt(s,v)+'<i>%</i>');setT('dJ',t);$('dJ').className='sm '+c;$('nxt').hidden=d==null;setT('nK',d==null?'':Math.round(d)+' км');setT('nA',a>0?Math.round(a)+' км':'—');$('nB').style.width=Math.min(100,a>0&&d!=null?d/a*100:0)+'%';
   let m=v==null?(mode==='on'?'Авто не віддало сажу. Запусти перевірку кодів у «Ще».':'Немає даних.'):val('regen')===1?'Йде регенерація. Не глуши двигун.':'';if(a>50&&d!=null&&v!=null&&val('regen')!==1)m+=a>d?`До наступного випалу орієнтовно ${Math.round((a-d)/10)*10} км.`:'Випал може початись будь-коли.';setT('dTxt',m);
-  html($('dList'),S.filter(s=>s.g==='DPF'&&!['soot','dist','avg'].includes(s.id)).map(line).join(''));
+  html($('dList'),S.filter(s=>s.g==='DPF'&&(mode!=='on'||has(s))&&(!s.x||has(s))&&!['soot','dist','avg'].includes(s.id)).map(line).join(''));
   const R=mode==='demo'?DR:regs,Q=mode==='demo'?DS:snaps,k=mode+R.length+Q.length;if(force||k!==regKey){regKey=k;const mx=Math.max(1,...R.map(r=>r.km));$('regs').className=R.length?'b':'';$('regs').innerHTML=R.length?R.slice(0,6).reverse().map(r=>`<div><b>${r.km}</b><i style="height:${Math.max(6,r.km/mx*92)}px"></i>${new Date(r.t).toLocaleDateString('uk-UA',{day:'numeric',month:'numeric'})}</div>`).join(''):'';$('regN').textContent=mode==='demo'?'Кілометри між випалами. Це приклад, твої записи з\'являться після підключення.':R.length?'Кілометри між випалами.':'Поки порожньо. Запис з\'явиться, коли лічильник кілометрів обнулиться.';chart($('sootCh'),Q.map(q=>[q.t,q.v]),0,100)}}
  if(tab==='data'){document.querySelectorAll('#dSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===dm));$('q').hidden=dm!=='all';const q=$('q').value.toLowerCase(),fv=cfg.fav.map(by).filter(Boolean);
-  if(dm==='all'){const L=S.filter(s=>s.n.toLowerCase().includes(q));html($('dBody'),[...new Set(L.map(s=>s.g))].map(g=>`<h2>${g}</h2><div class="grp">`+L.filter(s=>s.g===g).map(line).join('')+'</div>').join('')||'<p class="mut">Нічого не знайдено.</p>')}
+  if(dm==='all'){const A=S.filter(has),L=A.filter(s=>s.n.toLowerCase().includes(q));html($('dBody'),(q?'':`<p class="mut sm">${mode==='demo'?'Демо-дані. Після підключення тут буде все, що віддає авто.':'Датчиків від твого авто: '+A.length+'.'}</p>`)+[...new Set(L.map(s=>s.g))].map(g=>`<h2>${g}</h2><div class="grp">`+L.filter(s=>s.g===g).map(line).join('')+'</div>').join('')+(L.length?'':'<p class="mut">Нічого не знайдено.</p>'))}
   else if(dm==='fav')html($('dBody'),`<div class="tiles">${fv.map(tile).join('')}</div><p class="mut">Щоб додати датчик, відкрий його і натисни «Додати в обране».</p>`);
   else{html($('dBody'),fv.map(s=>`<button class="gr" data-s="${s.id}"><span class="row"><span>${esc(s.n)}</span><span class="num" id="gv_${s.id}" style="font-size:20px;font-weight:700"></span></span><svg id="g_${s.id}" height="84" width="100%" style="margin-top:8px"></svg></button>`).join('')||'<p class="mut">Додай датчики в обране.</p>');fv.forEach(s=>{setT('gv_'+s.id,fmt(s,val(s.id))+' '+s.u);chart($('g_'+s.id),(H[s.id]||[]).slice(-400))})}}
  if(tab==='more'){document.querySelectorAll('#mSeg button').forEach(b=>b.classList.toggle('on',b.dataset.k===mk));for(const k of['trip','tool','set'])$('m-'+k).hidden=k!==mk;html($('trip'),tv(trip).map(x=>`<div class="tile"><small>${ico({'Відстань':'road','Час':'time','Середня':'speed','Витрата':'fuel'}[x[0]])}<span>${x[0]}</span></small><span class="num">${x[1]}<i>${x[2]}</i></span></div>`).join(''));logTxt()}
