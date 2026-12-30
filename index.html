@@ -564,7 +564,7 @@ let bgT=0,bgN='';
 /* Злиття записів: за часом t; якщо поїздка довша в одному з джерел, лишається довша. cut — момент очищення історії */
 const CAP={regs:60,snaps:300,trips:100};
 function mrg(base,add,cut,cap){const x=new Map();for(const o of[...(base||[]),...(add||[])]){if(!o||!o.t||o.t<=cut)continue;const p=x.get(o.t);if(!p||(o.e||0)>(p.e||0))x.set(o.t,o)}return[...x.values()].sort((a,c)=>a.t-c.t).slice(-cap)}
-function absorb(b,k=1){if(b.g)return gAbsorb(b.g);const cut=Math.max(b.cut||0,store.get('cut',0));store.set('cut',cut);
+function absorb(b,k=1){if(b.g){gAbsorb(b.g,b.by);return drawSync()}const cut=Math.max(b.cut||0,store.get('cut',0));store.set('cut',cut);
  regs=mrg(regs,b.regs,cut,60).reverse();store.set('regs',regs);
  snaps=mrg(snaps,(b.snaps||[]).map(s=>k===1?s:{t:s.t,v:Math.round(s.v*k)}),cut,300);store.set('snaps',snaps);
  trips=mrg(trips,b.trips,cut,100).reverse();store.set('trips',trips);
@@ -612,7 +612,7 @@ setInterval(()=>{if(!aes)return;if(document.hidden)return;socks.forEach(q=>{if(q
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){socks.forEach(q=>{try{q.ws&&q.ws.close()}catch{}q.ws=null;dial(q)})}});
 const redial=()=>{if(!aes)return;toast('Оновлюю…');socks.forEach(q=>{try{q.ws&&q.ws.close()}catch{}q.ws=null;dial(q)})};
 const syLink=()=>'https://laz94.github.io/astra-monitor/#k='+sk;
-function drawSync(){const on=socks.some(q=>q.ok),t=store.get('syncT',0);$('syn').innerHTML=sk?`<p class="sm ${on?'ok':'mut'}" style="margin-top:0">${on?'Обмін працює.':'Немає зв\'язку з сервером обміну.'}${VIEW&&t?' Отримано '+dstr(t)+'.':''}</p><p class="mut sm">Дані передаються самі й зашифровані. Прочитати їх можуть лише твої телефони.</p><button class="btn ${AN?'pri ':''}w" id="syQ">${AN?'Показати на iPhone':'Додати ще телефон'}</button>`:`<p class="mut sm" style="margin-top:0">На Android відкрий Astra Монітор: Ще → Налаштування → «Показати на iPhone». Наведи камеру цього телефона на QR-код.</p>`;
+function drawSync(){const on=socks.some(q=>q.ok),t=store.get('syncT',0);$('syn').innerHTML=sk?`<p class="sm ${on?'ok':'mut'}" style="margin-top:0">${on?'Обмін працює.':'Немає зв\'язку з сервером обміну.'}${VIEW&&t?' Отримано '+dstr(t)+'.':''}</p><p class="mut sm">Дані передаються самі й зашифровані. Прочитати їх можуть лише твої телефони.</p>${(q=>q&&gHas()?`<p class="sm ${q.ok?'ok':'mut'}">${q.ok?'Гараж звірено з іншим телефоном: усе однакове. Витрат: '+G.expenses.length+', записів сервісу: '+G.services.length:'Гараж ще оновлюється на іншому телефоні'} (${dstr(q.t)}).</p>`:'')(store.get('gEq',null))}<button class="btn ${AN?'pri ':''}w" id="syQ">${AN?'Показати на iPhone':'Додати ще телефон'}</button>`:`<p class="mut sm" style="margin-top:0">На Android відкрий Astra Монітор: Ще → Налаштування → «Показати на iPhone». Наведи камеру цього телефона на QR-код.</p>`;
  if($('syQ'))$('syQ').onclick=syQR}
 async function syQR(){sheet(`<div class="row"><h1>Дані на iPhone</h1><button class="btn" data-x>Закрити</button></div><ol style="padding-left:20px;line-height:1.6"><li>Наведи камеру iPhone на код і відкрий посилання.</li><li>Поділитися → <b>На екран «Початок»</b> → Додати.</li></ol><div id="qr" style="background:#fff;border-radius:18px;padding:10px;max-width:300px;margin:12px auto"></div><p class="mut sm">Більше нічого робити не треба. Код відкриває дані твого авто, тож показуй його лише своїм.</p><button class="btn w" id="syK">Скопіювати посилання</button>`);$('syK').onclick=()=>copy(syLink());
  try{if(!window.qrcode)await new Promise((a,b)=>{const x=document.createElement('script');x.src='qr.js';x.onload=a;x.onerror=b;document.head.append(x)});const q=qrcode(0,'M');q.addData(syLink());q.make();if($('qr'))$('qr').innerHTML=q.createSvgTag({scalable:true,margin:2})}catch{if($('qr'))$('qr').hidden=true}}
@@ -647,7 +647,7 @@ const gv=x=>x==null?'':esc(x),p2=n=>String(n).padStart(2,'0'),giso=d=>d.getFullY
 const GM=['січ','лют','бер','кві','тра','чер','лип','сер','вер','жов','лис','гру'],GMF=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
 const gdays=(a,b)=>Math.round((gD(b)-gD(a))/864e5),gto=s=>gdays(gnow(),s),gadd=(s,m,d=0)=>{const x=gD(s);x.setMonth(x.getMonth()+m);x.setDate(x.getDate()+Math.round(d));return giso(x)};
 const gn=v=>{if(v==null||v==='')return null;const x=parseFloat(String(v).replace(',','.').replace(/\s/g,''));return isFinite(x)?x:null},gf=n=>Math.round(+n||0).toLocaleString('uk-UA'),zl=(n,d=2)=>(+n||0).toLocaleString('uk-UA',{maximumFractionDigits:d})+' zł',gdt=d=>{d=Math.abs(d);return d>=60?Math.round(d/30.44)+' міс.':d+' дн.'};
-const GC={fuel:'Пальне',service:'Сервіс',parts:'Запчастини',wash:'Мийка',insurance:'Страховка',tax:'Збори й техогляд',parking:'Паркінг',road:'Дороги',tires:'Шини',other:'Інше'},gcat=k=>GC[k]||'Інше',GST={orlen:'Orlen · Verva ON',other:'Інша заправка'};
+const GC={fuel:'Пальне',service:'Сервіс',parts:'Запчастини',wash:'Мийка',insurance:'Страховка',tax:'Збори й техогляд',parking:'Паркінг',road:'Дороги',tires:'Шини',fines:'Штраф',other:'Інше'},gcat=k=>GC[k]||'Інше',GST={orlen:'Orlen · Verva ON',other:'Інша заправка'};
 const GI2={oil:'oil',fuel:'fuel',air:'air',cabin:'air',brakefl:'oil',pads:'gau',glow:'fire',belt:'time',chain:'time',coolant:'temp',battery:'volt',ac:'air'};
 /* злиття двох копій гаража */
 function gMerge(a,b){const o=gEmpty();for(const s of[a,b])for(const k in s.del||{})o.del[k]=Math.max(o.del[k]||0,s.del[k]);
@@ -658,7 +658,13 @@ function gDo(fn){const w0=JSON.parse(JSON.stringify(G)),t=Date.now();fn(G);
  for(const l of GL){const old=new Map(w0[l].map(x=>[gid(x),JSON.stringify(x)]));for(const x of G[l]){if(!x.id&&l!=='readings')x.id=gu();if(old.get(gid(x))!==JSON.stringify(x))x.u=t;old.delete(gid(x))}for(const k of old.keys())G.del[l+':'+k]=t}
  for(const k of GK)if(JSON.stringify(G[k])!==JSON.stringify(w0[k]))G.kt[k]=t;gSave();pushG()}
 function gSave(){store.set('gar',G);if((G.kt.photo||0)!==store.get('phT',0)){store.set('phT',G.kt.photo||0);store.set('photo',G.photo.d||null);look()}gDraw()}
-function gAbsorb(g){const n=gMerge(G,g);if(JSON.stringify(n)===JSON.stringify(G))return;G=n;gSave()}
+function gAbsorb(g,by){const n=gMerge(G,g);if(by&&by!==dev())store.set('gEq',{t:Date.now(),ok:gCanon(n)===gCanon(g)});if(JSON.stringify(n)===JSON.stringify(G))return;G=n;gSave()}
+/* самоперевірка: чи кожен перенесений запис справді є тут і чи збігаються його поля */
+const gStr=x=>JSON.stringify(x,(k,v)=>k==='u'?undefined:v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(q=>[q,v[q]])):v),gCanon=g=>gStr([...GL.map(l=>[...(g[l]||[])].sort((a,b)=>gid(a)<gid(b)?-1:1)),...GK.map(k=>g[k]||{})]);
+const GNm={fuel:'Заправки',exp:'Інші витрати',services:'Сервіс',plan:'План ТО',docs:'Документи',diag:'Діагностика',readings:'Показники пробігу'};
+function gCheck(d){const bad=[],n={};let sum=0,sumG=0;for(const l of GL)for(const x of Array.isArray(d[l])?d[l]:[]){const k=l==='expenses'?(x.cat==='fuel'?'fuel':'exp'):l;n[k]=(n[k]||0)+1;const m=G[l].find(q=>gid(q)===gid(x));if(l==='expenses'){sum+=gn(x.amount)||0;sumG+=m?gn(m.amount)||0:0}
+  if(!m)bad.push(GNm[k]+': немає запису '+gd(x.date||''));else if((m.u||0)<=(d.savedAt||1)&&gStr(m)!==gStr({...x,u:0}))bad.push(GNm[k]+': відрізняється '+(x.name||x.title||gd(x.date||'')))}
+ return{bad,n,sum:Math.round(sum*100)/100,sumG:Math.round(sumG*100)/100}}
 /* дані з «Мій гараж»: записи без позначки часу отримують час збереження тієї копії */
 function gImport(d){const t=d.savedAt||1,o=gEmpty();for(const l of GL)o[l]=(Array.isArray(d[l])?d[l]:[]).map(x=>({...x,u:x.u||t}));
  for(const k of GK)if(d[k]&&Object.keys(d[k]).length){o[k]=JSON.parse(JSON.stringify(d[k]));o.kt[k]=d.kt?.[k]||t}o.del=d.del||{};if(o.car.photo){o.photo={d:o.car.photo};o.kt.photo=t}delete o.car.photo;
@@ -755,12 +761,12 @@ function gAddLink(t){const p=decodeURIComponent(t).split(';').map(x=>x.trim()),i
 async function gLink(h){const ad=String(h||'').match(/[#&]add=([^&]+)/);if(ad){history.replaceState(null,'',location.pathname+(sk&&!AN?'#k='+sk:''));let a;try{a=gAddLink(ad[1])}catch{}if(!a)return toast('Посилання пошкоджене');
   sheet(`<h1>Додати запис?</h1><p><b>${a.l==='services'?'Сервіс':gcat(a.x.cat)}</b>, ${gd(a.x.date)}</p><p>${[a.x.amount!=null?zl(a.x.amount):a.x.cost?zl(a.x.cost):'',a.x.liters?a.x.liters+' л':'',a.x.km?gf(a.x.km)+' км':'',a.x.note].filter(Boolean).map(gv).join(' · ')}</p>${!AN&&!sk?(/Android/.test(navigator.userAgent)?`<a class="btn pri w" style="color:#fff" href="intent://garage/#add=${esc(ad[1])}#Intent;scheme=astra;package=pl.laz94.astra;end">Додати в Astra</a>`:'<p class="warn">Відкрий це посилання в Safari (значок компаса внизу), щоб запис потрапив у твою іконку Astra.</p>'):'<button class="btn pri w" id="aY">Додати</button>'}<button class="btn w" data-x>Скасувати</button>`);if(!$('aY')){history.replaceState(null,'',location.pathname+'#add='+ad[1]);return}
   $('aY').onclick=()=>{gUp(a.l,a.x.id,a.x);closeSh();go('gar');gT='log';gDraw();toast('Додано')};return}const m=String(h||'').match(/[#&]g=([\w-]+)/);if(!m)return;let d;try{d=await unz(m[1])}catch{return toast('Посилання пошкоджене')}
- const n=(d.expenses||[]).length+(d.services||[]).length;gImport(d);history.replaceState(null,'',location.pathname+(sk&&!AN?'#k='+sk:''));go('gar');
- if(AN||sk)return toast('Додано записів: '+n);
+ gImport(d);const ck=gCheck(d);store.set('gCk',{t:Date.now(),bad:ck.bad.length});history.replaceState(null,'',location.pathname+(sk&&!AN?'#k='+sk:''));go('gar');
+ if(AN||sk){sheet(`<h1 class="${ck.bad.length?'warn':'ok'}">${ck.bad.length?'Є розбіжності':'Усе перенесено й звірено'}</h1><div class="grp" style="margin-top:12px">${Object.keys(ck.n).map(k=>`<div class="li"><span>${GNm[k]}</span><b>${ck.n[k]}</b></div>`).join('')}<div class="li"><span>Сума заправок і витрат</span><b>${zl(ck.sumG)}</b></div></div>${ck.bad.length?`<p class="warn">${ck.bad.slice(0,12).map(gv).join('<br>')}</p>`:'<p class="mut">Кожен запис порівняно з «Мій гараж» поле за полем. Далі дані самі перейдуть на інший телефон.</p>'}<button class="btn pri w" data-x>Зрозуміло</button>`);return}
  const and=/Android/.test(navigator.userAgent);sheet(and?`<h1>Лишився один крок</h1><p>Дані готові. Відкрий їх у застосунку Astra Монітор, і вони з'являться на обох телефонах.</p><a class="btn pri w" style="color:#fff" href="intent://garage/#g=${m[1]}#Intent;scheme=astra;package=pl.laz94.astra;end">Відкрити в Astra</a><button class="btn w" data-x>Закрити</button>`:`<h1>Відкрий у Safari</h1><p>Щоб дані потрапили в твою іконку Astra, це посилання треба відкрити в <b>Safari</b>, де ти сканував QR-код. Натисни значок компаса внизу екрана.</p><button class="btn pri w" data-x>Зрозуміло</button>`);
  if(!and)history.replaceState(null,'',location.pathname+'#g='+m[1])}
 window.amLink=h=>gLink(h);
-async function pushG(){if(!aes||!gHas())return;const L=socks.filter(q=>q.ok);if(!L.length)return;const c=await seal({v:1,g:G});L.forEach(q=>{try{q.ws.send(pack(0x31,mstr(topic+dev()+'g'),c))}catch{}})}
+async function pushG(){if(!aes||!gHas())return;const L=socks.filter(q=>q.ok);if(!L.length)return;const c=await seal({v:1,by:dev(),g:G});L.forEach(q=>{try{q.ws.send(pack(0x31,mstr(topic+dev()+'g'),c))}catch{}})}
 
 drawTrips();drawCust();showKnown();bgSync();drawSync();if(AN&&AN.scale)AN.scale(String(cfg.scale));gSave();syncInit().then(()=>gLink(location.hash));const st=store.get('tab','car');go(N.some(n=>n[0]===st)?st:'car');
 setInterval(gOdo,60000);
