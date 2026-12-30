@@ -1,0 +1,13 @@
+name: Pages probe
+on: { push: { branches: [main], paths: ['.github/workflows/probe.yml'] }, workflow_dispatch: }
+permissions: { contents: read, pages: write, id-token: write }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sleep 60; rm -rf .git .github; date > probe.txt
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: . }
+      - uses: actions/deploy-pages@v4
