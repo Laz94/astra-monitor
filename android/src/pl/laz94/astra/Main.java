@@ -86,6 +86,8 @@ public class Main extends Activity {
     @JavascriptInterface public void setDist(int km) { Link.prefs(Main.this).edit().putString("s_dist", "" + km).apply(); }
     @JavascriptInterface public String getDist() { return Link.prefs(Main.this).getString("s_dist", ""); }
     @JavascriptInterface public void setSync(String key) { Link.prefs(Main.this).edit().putString("key", key).apply(); }
+    @JavascriptInterface public void remind(String list) { Link.prefs(Main.this).edit().putString("remind", list).apply(); }
+    @JavascriptInterface public void voice(boolean on) { Link.prefs(Main.this).edit().putBoolean("voice", on).apply(); }
     @JavascriptInterface public void scale(String k) { Link.prefs(Main.this).edit().putString("scale", k).apply(); }
     @JavascriptInterface public String save(String name, String text) {
       byte[] b = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);

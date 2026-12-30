@@ -26,12 +26,34 @@ public class Watch extends Service implements Core.Out {
   void poke() { synchronized (bell) { hurry = true; bell.notifyAll(); } }
   void drop() { BluetoothSocket s = sock; if (s != null) try { s.close(); } catch (Exception ignored) {} }
 
+  private volatile android.speech.tts.TextToSpeech tts; private volatile boolean talk;
+  /** Голос лише для того, що важливо за кермом. */
+  private void say(String key, String title, String text) {
+    if (!talk || !Link.prefs(this).getBoolean("voice", true) || !(key.equals("regen") || key.equals("hot") || key.equals("oil") || key.equals("test"))) return;
+    try { tts.speak(title + ". " + text, android.speech.tts.TextToSpeech.QUEUE_ADD, null, key); } catch (RuntimeException ignored) {}
+  }
+  /** Нагадування про ТО й документи: список готує сторінка, тут лише показ у потрібний день, один раз на кожне. */
+  static List<String> due(String list, Set<String> sent, long now) {
+    List<String> r = new ArrayList<>();
+    try { JSONArray a = new JSONArray(list); for (int i = 0; i < a.length(); i++) { JSONObject o = a.getJSONObject(i); if (o.getLong("at") <= now && sent.add(o.getString("k"))) r.add(o.getString("x")); } } catch (JSONException ignored) {}
+    return r;
+  }
+  private void remind() {
+    int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY); if (h < 9 || h > 20) return;
+    Set<String> sent = new HashSet<>(Link.prefs(this).getStringSet("sent", new HashSet<>())); List<String> l = due(Link.prefs(this).getString("remind", "[]"), sent, System.currentTimeMillis());
+    if (l.isEmpty()) return;
+    Link.prefs(this).edit().putStringSet("sent", sent).apply();
+    event("due", l.size() == 1 ? "Нагадування: " + l.get(0) : "Astra: пора подбати, пунктів " + l.size(), l.size() == 1 ? "Відкрий «Гараж», там деталі." : String.join(", ", l), false);
+  }
+
   @Override public IBinder onBind(Intent i) { return null; }
   @Override public void onCreate() {
     super.onCreate(); NotificationManager n = getSystemService(NotificationManager.class);
     NotificationChannel a = new NotificationChannel("live", "Фонова робота", NotificationManager.IMPORTANCE_LOW); a.setShowBadge(false);
     NotificationChannel b = new NotificationChannel("warn", "Регенерація та проблеми", NotificationManager.IMPORTANCE_HIGH); b.enableVibration(true);
     NotificationChannel t = new NotificationChannel("trip", "Підсумок поїздки", NotificationManager.IMPORTANCE_LOW);
+    NotificationChannel e = new NotificationChannel("due", "ТО та документи", NotificationManager.IMPORTANCE_DEFAULT); n.createNotificationChannel(e);
+    try { tts = new android.speech.tts.TextToSpeech(this, st -> { try { talk = st == 0 && tts != null && tts.setLanguage(new Locale("uk")) >= 0; } catch (RuntimeException ignored) {} }); } catch (RuntimeException ignored) {}
     n.createNotificationChannel(a); n.createNotificationChannel(b); n.createNotificationChannel(t);
   }
   @Override public int onStartCommand(Intent i, int f, int id) {
@@ -42,7 +64,7 @@ public class Watch extends Service implements Core.Out {
     me = this; if (th == null) { th = new Thread(this::loop, "astra-watch"); th.start(); }
     return START_STICKY;
   }
-  @Override public void onDestroy() { quit = true; me = null; drop(); if (th != null) th.interrupt(); super.onDestroy(); }
+  @Override public void onDestroy() { quit = true; me = null; drop(); if (th != null) th.interrupt(); if (tts != null) tts.shutdown(); super.onDestroy(); }
 
   Notification note(String ch, String title, String text, boolean fixed) {
     PendingIntent p = PendingIntent.getActivity(this, 0, new Intent(this, Main.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE);
@@ -67,6 +89,7 @@ public class Watch extends Service implements Core.Out {
           if (!screen) live("Чекаю на авто");
         } else live(Link.allowed(this) ? "Увімкни Bluetooth і спар V-LINK" : "Немає дозволу на Bluetooth");
       }
+      try { remind(); } catch (RuntimeException e) { android.util.Log.w("Astra", "remind", e); }
       Sync.go(this, near ? 60000 : 21600000); far = near ? 0 : far + 1;
       synchronized (bell) { if (!hurry) try { bell.wait(screen ? 600000 : far > 10 ? 120000 : 45000); } catch (InterruptedException e) { if (quit) return; } if (hurry) { hurry = false; far = 0; } }
       Core.nap(1500);
@@ -75,7 +98,7 @@ public class Watch extends Service implements Core.Out {
   // ---- Core.Out
   @Override public void live(String t) { if (t.equals(shown) || quit) return; shown = t; try { getSystemService(NotificationManager.class).notify(1, note("live", "Astra Монітор", t, true)); } catch (RuntimeException ignored) {} }
   @Override public void event(String key, String title, String text, boolean urgent) {
-    getSystemService(NotificationManager.class).notify(key.hashCode(), note(key.equals("trip") ? "trip" : "warn", title, text, false)); log(this, title);
+    getSystemService(NotificationManager.class).notify(key.hashCode(), note(key.equals("trip") || key.equals("due") ? key : "warn", title, text, false)); log(this, title); say(key, title, text);
   }
   static synchronized void log(Context c, String title) {
     try { JSONArray a = new JSONArray(Link.prefs(c).getString("log", "[]")), r = new JSONArray(); r.put(new JSONObject().put("t", System.currentTimeMillis()).put("m", title)); for (int i = 0; i < Math.min(29, a.length()); i++) r.put(a.get(i)); Link.prefs(c).edit().putString("log", r.toString()).apply(); } catch (JSONException ignored) {}
