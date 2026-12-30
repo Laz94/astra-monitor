@@ -223,7 +223,7 @@ const IM={rpm:'rpm',speed:'speed',cool:'temp',oilT:'oil',run:'time',boost:'turbo
 const ico=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]||IC.gau}"/></svg>`;
 /* ---- значення ---- */
 let mode='demo',V={},H={},est=false;
-const val=id=>V[id]?.v;
+const val=id=>V[id]?.v;let bgOk=0;
 function put(id,v,t=Date.now()){if(v==null||!isFinite(v))return;V[id]={v,t};const h=H[id]??=[];h.push([t,v]);if(h.length>900)h.shift()}
 const fmt=(s,v)=>v==null?'—':s.id==='regen'?(v?'Йде':'Ні'):v.toLocaleString('uk-UA',{minimumFractionDigits:s.d,maximumFractionDigits:s.d});
 const judge=s=>{const v=val(s.id);return v==null||!s.st?['','']:s.st(v)};
@@ -248,7 +248,7 @@ const SPP='00001101-0000-1000-8000-00805f9b34fb';
 /* Android-застосунок: Bluetooth дає власна оболонка, а не браузер */
 const AN=window.AstraNative;let natCb=null;
 async function openNat(){let ok,no,shut=false;const p=new Promise((a,b)=>{ok=a;no=b});natCb={open:ok,fail:m=>no(Error(m)),data:rx,close(){no(Error('Зв\'язок перервано'));if(!shut)lost()}};AN.connect();const name=await p;return{name,write:async x=>AN.write(x),close(){shut=true;AN.close()}}}
-window.amN=(t,d)=>{if(t==='toast')toast(d);else if(t==='resume')setTimeout(autoGo,600);else natCb?.[t]?.(d)};
+window.amN=(t,d)=>{if(t==='toast')toast(d);else if(t==='resume'){bgSync();setTimeout(bgSync,2500);setTimeout(autoGo,600)}else natCb?.[t]?.(d)};
 window.amBack=()=>{if(!$('sh').hidden){closeSh();return 1}if(tab!=='car'){go('car');return 1}return 0};
 async function autoGo(){if(!cfg.auto||busy||link||manual||document.hidden||!$('sh').hidden)return;if(AN)connect('nat',1);else if(navigator.serial&&serialOk()&&(await knownPorts()).length)connect('spp',1)}
 setInterval(autoGo,20000);setTimeout(autoGo,900);
@@ -297,8 +297,9 @@ async function connect0(kind,quiet){
     if(s.x&&!told){told=1;status('off','Адаптер знайдено','Шукаю всі датчики…')}const b=await ask(c).catch(()=>null);if(b){if(s.x){let v;try{v=s.f(b,c)}catch{}if(v==null||!isFinite(v)||v<s.lo||v>s.hi)continue}pick[s.id]=c;break}}
    const vb=await ask('0902',4000).catch(()=>null);if(vb)info.vin=String.fromCharCode(...vb.filter(x=>x>31)).slice(-17)});
   V={};H={};mode='on';trip=newTrip();lastReg=null;snapDone=0;rec=null;errData=null;$('errs').innerHTML='';$('clr').hidden=true;status();showAdp();render(true);poll(++loop);awake();
+  if(AN&&AN.plan){const p=[...new Set(Object.values(pick))].filter(c=>c!=='ATRV');store.set('plan',p);AN.plan(JSON.stringify(p))}
   toast('Підключено. Датчиків: '+Object.keys(pick).length)
- }catch(e){const l=link;link=null;try{await l?.close()}catch{}if(quiet)return status();mode='demo';status();sheet(`<h1>Не вдалося підключитись</h1><p>${esc(e.message)}</p><p class="mut">Перевір, чи закриті Car Scanner і OPL Monitor: адаптер тримає лише одне з'єднання.</p><button class="btn pri w" data-x>Зрозуміло</button>`)}}
+ }catch(e){const l=link;link=null;try{await l?.close()}catch{}if(quiet)return status();mode=bgOk?'off':'demo';status();sheet(`<h1>Не вдалося підключитись</h1><p>${esc(e.message)}</p><p class="mut">Перевір, чи закриті Car Scanner і OPL Monitor: адаптер тримає лише одне з'єднання.</p><button class="btn pri w" data-x>Зрозуміло</button>`)}}
 const awake=()=>{AN?.keep(mode==='on');if(mode==='on'&&!document.hidden)navigator.wakeLock?.request('screen').catch(()=>{})};document.addEventListener('visibilitychange',awake);
 function lost(){if(!link)return;link=null;loop++;wait=null;if(mode!=='on')return;endTrip(true);mode='off';status();awake();render(true);if(!manual)toast('Зв\'язок з адаптером втрачено')}
 async function poll(me){const due={},bad={};while(me===loop&&link){if(hold){await sleep(200);continue}
@@ -317,15 +318,15 @@ let regs=store.get('regs',[]),snaps=store.get('snaps',[]),lastSave=0,lastReg=nul
 const DR=[{t:Date.now()-2*864e5,km:402},{t:Date.now()-9*864e5,km:371},{t:Date.now()-17*864e5,km:388}],DS=[22,41,58,79,12,33,49,63].map((v,i)=>({t:Date.now()-(8-i)*864e5,v}));
 function beep(){if(!+cfg.snd||!ac)return;try{ac.resume();[0,.25,.5].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();g.gain.value=.2;o.frequency.value=880;o.connect(g).connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.14)})}catch{}}
 function watch(){if(mode==='on'){const d=val('dist'),s=val('soot');
-  if(d!=null){const prev=lastReg??store.get('lastDist',null);if(prev!=null&&prev>30&&d<prev-25){regs.unshift({t:Date.now(),km:Math.round(prev)});regs=regs.slice(0,60);store.set('regs',regs);regKey=''}if(lastReg!==d){lastReg=d;store.set('lastDist',d)}}
-  if(s!=null&&Date.now()-snapDone>9e5){snapDone=Date.now();snaps.push({t:Date.now(),v:Math.round(s)});snaps=snaps.slice(-120);store.set('snaps',snaps);regKey=''}
+  if(d!=null){const prev=lastReg??store.get('lastDist',null);if(prev!=null&&prev>30&&d<prev-25){regs.unshift({t:Date.now(),km:Math.round(prev)});regs=regs.slice(0,60);store.set('regs',regs);regKey=''}if(lastReg!==d){lastReg=d;store.set('lastDist',d);if(AN&&AN.plan)AN.setDist(Math.round(d))}}
+  if(s!=null&&Date.now()-snapDone>9e5){snapDone=Date.now();snaps.push({t:Date.now(),v:Math.round(s)});snaps=snaps.slice(-300);store.set('snaps',snaps);regKey=''}
   if(Date.now()-lastSave>6e4){const o=liveLast();if(o){lastSave=Date.now();store.set('last',o)}}}
  let k='',m='';if(val('cool')>108){k='hot';m='Перегрів двигуна: '+Math.round(val('cool'))+' °C. Зупинись безпечно й заглуши.'}else if(val('regen')===1){k='reg';m='Йде регенерація DPF. Не глуши двигун, їдь рівно.'}else if(mode==='on'&&val('rpm')>400&&val('volt')<12.2){k='v';m='Генератор не заряджає: '+fmt(by('volt'),val('volt'))+' В'}
  if(k!==alertKey){if(k)beep();else if(alertKey==='reg'&&mode==='on')toast(val('rpm')>300?'Регенерація завершилась або зупинилась':'Двигун заглушено під час регенерації');alertKey=k}$('alert').hidden=!k;$('alert').textContent=m}
 const newTrip=()=>({t:Date.now(),s:0,km:0,l:0,max:0,fu:false});let trip=newTrip(),trips=store.get('trips',[]),tl=Date.now();
 function tick(){const n=Date.now(),h=Math.min(3,(n-tl)/1000)/3600;tl=n;if(mode==='off'||mode==='on'&&!link)return;const fresh=id=>V[id]&&n-V[id].t<5000;if(val('rpm')>300&&fresh('rpm')){trip.s+=h*3600;if(fresh('speed')){trip.km+=val('speed')*h;trip.max=Math.max(trip.max,val('speed'))}if(fresh('rate')){trip.l+=val('rate')*h;trip.fu=true}}
  if(rec){rec.push(rec.ids.map(i=>fresh(i)||V[i]&&by(i)?.pr===3?+val(i).toFixed(3):''));rec[rec.length-1].unshift(new Date().toLocaleTimeString('uk-UA'));if(rec.length>14400)rec.shift()}}
-function endTrip(q){if(mode==='on'&&trip.km>.2){trips.unshift(trip);trips=trips.slice(0,40);store.set('trips',trips);if(!q)toast('Поїздку збережено')}else if(!q)toast(mode==='on'?'Поїздка ще закоротка':'У демо поїздки не зберігаються');trip=newTrip();drawTrips()}
+function endTrip(q){if(mode==='on'&&trip.km>.2){trips.unshift(trip);trips=trips.slice(0,100);store.set('trips',trips);if(!q)toast('Поїздку збережено')}else if(!q)toast(mode==='on'?'Поїздка ще закоротка':'У демо поїздки не зберігаються');trip=newTrip();drawTrips()}
 const tv=t=>[['Відстань',t.km.toFixed(1).replace('.',','),'км'],['Час',Math.floor(t.s/60)+':'+String(Math.floor(t.s%60)).padStart(2,'0'),'хв'],['Середня',t.s>20?Math.round(t.km/(t.s/3600)):'—','км/год'],['Витрата',t.fu&&t.km>.5?(t.l/t.km*100).toFixed(1).replace('.',','):'—','л/100 км']];
 const dstr=t=>new Date(t).toLocaleDateString('uk-UA',{day:'numeric',month:'short'})+', '+new Date(t).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'});
 function drawTrips(){$('trips').innerHTML=trips.slice(0,10).map(t=>`<div class="li"><span>${dstr(t.t)}<small>${Math.round(t.s/60)} хв, макс. ${Math.round(t.max)} км/год</small></span><span class="num">${t.km.toFixed(1).replace('.',',')}<i>км</i>${t.fu&&t.km>.5?' '+(t.l/t.km*100).toFixed(1).replace('.',',')+'<i>л/100</i>':''}</span></div>`).join('')||'<p class="mut" style="padding:8px 0">Поїздки з\'являться після підключення.</p>'}
@@ -333,7 +334,7 @@ let rec=null,acc=null;
 $('logB').onclick=()=>{if(rec&&!rec.stop){const r=rec;done=r;rec=null;$('logB').textContent='Почати запис'}else{if(mode==='off')return toast('Спершу підключись');rec=[];rec.ids=S.filter(s=>V[s.id]).map(s=>s.id);done=null;$('logB').textContent='Зупинити запис'}logTxt()};let done=null;
 const logTxt=()=>{$('logB').textContent=rec?'Зупинити запис':'Почати запис';$('logS').textContent=rec?`Іде запис: ${rec.length} рядків, ${rec.ids.length} датчиків${mode==='demo'?' (демо)':''}.`:done?`Готово: ${done.length} рядків.`:'Запис вимкнено. Пише всі активні датчики щосекунди.'};
 $('logC').onclick=()=>{const r=rec||done;if(!r?.length)return toast('Логу ще немає');give('astra-log.csv',[['Час',...r.ids.map(i=>by(i)?by(i).n+(by(i).u?' ('+by(i).u+')':''):i)],...r].map(x=>x.map(c=>/[;"\n]/.test(c)?'"'+String(c).replace(/"/g,'""')+'"':c).join(';')).join('\n'))};
-async function give(name,text){try{const f=new File([text],name,{type:'text/csv'});if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e.name==='AbortError')return}copy(text)}
+async function give(name,text){if(AN&&AN.save){const p=AN.save(name,text);return toast(p?'Збережено: '+p:'Не вдалося зберегти файл')}try{const f=new File([text],name,{type:'text/csv'});if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e.name==='AbortError')return}copy(text)}
 async function copy(t){if(AN){AN.copy(t);return toast('Скопійовано')}try{await navigator.clipboard.writeText(t);toast('Скопійовано')}catch{sheet(`<h1>Скопіюй вручну</h1><textarea rows="12" id="cpT">${esc(t)}</textarea><button class="btn w" data-x>Закрити</button>`);$('cpT').select()}}
 const report=()=>{const l=[`Astra Монітор, ${dstr(Date.now())}${mode==='demo'?' (ДЕМО, дані вигадані)':mode==='off'?' (останні дані перед відключенням)':''}`];S.forEach(s=>{if(V[s.id])l.push(`${s.n}: ${fmt(s,val(s.id))} ${s.u}`.trim())});if(mode!=='demo'){if(regs.length)l.push('Регенерації: '+regs.slice(0,8).map(r=>dstr(r.t)+' після '+r.km+' км').join('; '))}if(errData)l.push('Помилки: '+(errData.length?errData.map(e=>e.c+' ('+e.k+')').join(', '):'немає'));copy(l.join('\n'))};
 $('acB').onclick=()=>{if(mode==='off')return toast('Спершу підключись');if(val('speed')>1&&mode==='on')return toast('Спершу зупинись');acc={p:[Date.now(),0]};$('acV').textContent='0,0 с';$('acS').textContent='Готово. Рушай'};
@@ -420,7 +421,7 @@ U0121|Немає зв'язку з ABS|Живлення або проводка �
 U0140|Немає зв'язку з кузовним модулем|Живлення або проводка.`.split('\n').map(l=>{const[a,b,c]=l.split('|');return[a,[b,c]]}));
 const dtc=(a,b)=>'PCBU'[a>>6]+((a>>4)&3)+(a&15).toString(16).toUpperCase()+b.toString(16).padStart(2,'0').toUpperCase();
 const dName=c=>D[c]||[/^P[13]/.test(c)?'Код виробника: значення залежить від моделі':'Опису в додатку немає','Пошукай код разом зі словами Opel 1.6 CDTI.'];
-let errData=null;
+let errData=null;const dCard=e=>{const n=dName(e.c);return`<div class="dtc"><div class="row"><span class="num">${e.c}</span><span class="chip">${esc(e.k)}</span></div><p><b>${n[0]}</b></p><p class="mut sm">${n[1]}</p><a class="sm" target="_blank" rel="noopener" href="https://www.google.com/search?q=${e.c}+Opel+Astra+J+1.6+CDTI">Шукати ${e.c} для Astra J</a></div>`};
 const liveLast=()=>{const o={t:Date.now()};['soot','dist','avg','volt','cool','rpm','amb','fuel'].forEach(i=>{const v=val(i);if(v!=null&&isFinite(v))o[i]=+(+v).toFixed(2)});return Object.keys(o).length>1?o:null};
 $('scan').onclick=async()=>{const B=$('scan');if(mode==='off')return toast('Спершу підключись');B.disabled=true;B.textContent='Читаю…';$('eR').className='go';$('eR').style.setProperty('--c','var(--acc)');$('errs').innerHTML='';
  try{let r=[],ans=false,mon=null,fz=null;
@@ -432,7 +433,7 @@ $('scan').onclick=async()=>{const B=$('scan');if(mode==='off')return toast('Сп
    mon=await ask('0101').catch(()=>null);
    if(r.length){fz=[];for(const[p,f,n]of[['0C',b=>Math.round(w(b)/4),'об/хв'],['0D',b=>b[0],'км/год'],['05',b=>b[0]-40,'°C'],['04',b=>Math.round(b[0]/2.55),'% навантаження']]){const m=parse(await raw('02'+p+'00')).find(x=>x.b[0]===0x42&&x.b[1]===parseInt(p,16));if(m&&m.b.length>3)fz.push(f(m.b.slice(3))+' '+n)}}});
  if(!ans)throw Error('Блок двигуна не відповів. Перевір запалювання і спробуй ще раз.');
- errData=r;try{store.set('dtc',{t:Date.now(),c:r.map(e=>({c:e.c,d:String(dName(e.c)[0]||'').replace(/<[^>]*>/g,'')}))})}catch{}$('errs').innerHTML=(r.length?r.map(e=>{const n=dName(e.c);return`<div class="dtc"><div class="row"><span class="num">${e.c}</span><span class="chip">${esc(e.k)}</span></div><p><b>${n[0]}</b></p><p class="mut sm">${n[1]}</p><a class="sm" target="_blank" rel="noopener" href="https://www.google.com/search?q=${e.c}+Opel+Astra+J+1.6+CDTI">Шукати ${e.c} для Astra J</a></div>`}).join(''):'')+(fz?.length?`<p class="mut">Стан у момент помилки: ${fz.join(', ')}.</p>`:'')+(mode==='demo'?'<p class="mut sm">Приклад із демо, не з твоєї машини.</p>':'');
+ errData=r;try{store.set('dtc',{t:Date.now(),c:r.map(e=>({c:e.c,d:String(dName(e.c)[0]||'').replace(/<[^>]*>/g,'')}))})}catch{}$('errs').innerHTML=(r.length?r.map(dCard).join(''):'')+(fz?.length?`<p class="mut">Стан у момент помилки: ${fz.join(', ')}.</p>`:'')+(mode==='demo'?'<p class="mut sm">Приклад із демо, не з твоєї машини.</p>':'');
  $('clr').hidden=!r.length;if(mon)ready(mon);$('eR').style.setProperty('--c',r.length?'var(--warn)':'var(--ok)');$('eI').setAttribute('d',r.length?N[3][2]:'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4');$('eT').textContent=r.length?'Знайдено помилок: '+r.length:'Помилок немає';$('eS').textContent=r.length?'Нижче пояснення і з чого почати.':'Блок двигуна відповів, кодів не зберігає.';
  }catch(e){$('errs').innerHTML=`<p class="bad">${esc(e.message||'Не вдалося зчитати')}</p>`}$('eR').className='';B.disabled=false;B.textContent='Зчитати ще раз'};
 /* GMLAN: запит 24X, відповідь 64X, список помилок окремими кадрами 54X. Лише читання. */
@@ -552,9 +553,29 @@ $('phF').onchange=async e=>{const f=e.target.files[0];if(!f)return;const u=URL.c
 look();addEventListener('scroll',()=>$('bar').classList.toggle('s',scrollY>6),{passive:true});
 $('sScale').value=String(cfg.scale);$('sSnd').value=String(cfg.snd);$('sTank').value=cfg.tank;
 if(AN)cfg.auto=AN.auto()?1:0;$('sAuto').value=String(cfg.auto);$('sAuto').onchange=e=>{cfg.auto=+e.target.value;saveCfg();AN?.setAuto(!!cfg.auto);drawNat();if(cfg.auto){manual=0;autoGo()}};
+/* ---- запис, зроблений у фоні: оболонка зберігає сирі відповіді, розшифровуємо тут ---- */
+function bgVals(raw){const o={};for(const s of S)for(const c of s.c){const h=raw[c];if(!h)continue;let v;try{v=s.f(h.match(/../g).map(x=>parseInt(x,16)),c)}catch{}if(v==null||!isFinite(v)||s.x&&(v<s.lo||v>s.hi))continue;o[s.id]=v;break}
+ if(o.map!=null)o.boost=(o.map-(o.baro??101))/100;return o}
+let bgT=0,bgN='';
+function bgSync(){if(!AN||!AN.bg)return;let b;try{b=JSON.parse(AN.bg())}catch{return}
+ const mg=(a,c)=>{const x=new Map();[...a,...(c||[])].forEach(o=>o&&o.t&&x.set(o.t,o));return[...x.values()]};
+ if(b.regs)store.set('regs',regs=mg(regs,b.regs).sort((a,c)=>c.t-a.t).slice(0,60));
+ if(b.snaps)store.set('snaps',snaps=mg(snaps,b.snaps.map(s=>({t:s.t,v:Math.round(s.v*cfg.scale)}))).sort((a,c)=>a.t-c.t).slice(-300));
+ if(b.trips)store.set('trips',trips=mg(trips,b.trips).sort((a,c)=>c.t-a.t).slice(0,100));
+ const D=store.get('dtc',null);if(b.dtc&&(!D||b.dtc.t>D.t)){store.set('dtc',{t:b.dtc.t,c:b.dtc.c.map(e=>({c:e.c,k:e.k,d:String(dName(e.c)[0]||'').replace(/<[^>]*>/g,'')}))});
+  if(mode!=='on'){errData=null;$('errs').innerHTML=b.dtc.c.map(dCard).join('');$('eT').textContent=b.dtc.c.length?'Знайдено помилок: '+b.dtc.c.length:'Помилок немає';$('eS').textContent='Перевірено у фоні '+dstr(b.dtc.t)+'.';$('eR').style.setProperty('--c',b.dtc.c.length?'var(--warn)':'var(--ok)')}}
+ const L=b.last,od=AN.getDist();if(L&&L.d){const v=bgVals(L.d),o={t:L.t},P=store.get('last',null);
+  ['soot','dist','avg','volt','cool','rpm','amb','fuel'].forEach(i=>{if(v[i]!=null)o[i]=+v[i].toFixed(2)});if(!P||L.t>P.t)store.set('last',o);
+  if(mode!=='on'){if(od!==''){lastReg=null;store.set('lastDist',+od)}if(L.t>bgT){bgT=L.t;V={};H={};for(const i in v)put(i,v[i],L.t);bgOk=1;if(mode==='demo'&&!busy){mode='off';status()}}}}
+ bgN=L?`Останній запис у фоні: ${dstr(L.t)}. Поїздок: ${(b.trips||[]).length}, помилки: ${b.dtc?(b.dtc.c.length||'немає'):'ще не перевірялись'}.`:'Фонових записів ще немає. Вони з\'являться після першої поїздки.';
+ regKey='';drawTrips();render(true);drawNat()}
+function bgCsv(){const R=AN.bgLog().split('\n').map(l=>{try{const x=JSON.parse(l);return{t:x.t,v:bgVals(x.d)}}catch{}}).filter(Boolean);if(!R.length)return toast('Фонових записів ще немає');
+ const C=S.filter(s=>R.some(x=>x.v[s.id]!=null)),q=x=>/[;"\n]/.test(x)?'"'+String(x).replace(/"/g,'""')+'"':x;
+ give('astra-fon-'+new Date().toISOString().slice(0,10)+'.csv','\ufeff'+[['Час',...C.map(s=>s.n+(s.u?' ('+s.u+')':''))],...R.map(x=>[new Date(x.t).toLocaleString('uk-UA'),...C.map(s=>x.v[s.id]==null?'':String(+x.v[s.id].toFixed(3)).replace('.',','))])].map(l=>l.map(q).join(';')).join('\n'))}
+if(AN&&AN.plan){const p=store.get('plan',null)||[...new Set(S.flatMap(s=>s.c))].filter(c=>c!=='ATRV');AN.plan(JSON.stringify(p))}
 function drawNat(){if(!AN){$('nat').innerHTML=/Android/.test(navigator.userAgent)?'<p class="mut sm">Зараз це працює, лише поки програма відкрита на екрані. Для роботи у фоні й сповіщень про регенерацію потрібен Android-застосунок.</p><a class="btn w" style="color:#fff" href="https://github.com/Laz94/astra-monitor/raw/apk/astra-monitor.apk">Завантажити застосунок (APK)</a>':'<p class="mut sm">Працює, поки програма відкрита.</p>';return}
- const L=JSON.parse(AN.log());$('nat').innerHTML=`<p class="mut sm">${cfg.auto?'Застосунок сам знаходить авто у фоні й попереджає про регенерацію, перегрів, зарядку та помилки.':'Фонова робота й сповіщення вимкнені.'}</p>${AN.free()?'<p class="ok sm">Робота у фоні дозволена.</p>':'<button class="btn pri w" id="nF">Дозволити роботу у фоні</button>'}<div class="btns"><button class="btn" id="nT">Тест сповіщення</button><button class="btn" id="nS">Дозволи телефона</button></div><p class="mut sm">На Xiaomi обов'язково: «Дозволи телефона» → увімкни «Автозапуск», а контроль батареї постав «Без обмежень».</p>${L.length?'<h2 style="font-size:17px">Останні події</h2>'+L.slice(0,10).map(x=>`<div class="li"><span>${esc(x.m)}<small>${dstr(x.t)}</small></span></div>`).join(''):''}`;
- if($('nF'))$('nF').onclick=()=>AN.battery();$('nT').onclick=()=>AN.test();$('nS').onclick=()=>AN.settings()}
+ const L=JSON.parse(AN.log());$('nat').innerHTML=`<p class="mut sm">${cfg.auto?'Застосунок сам знаходить авто у фоні, записує всі датчики й поїздки та попереджає про регенерацію, перегрів, зарядку і помилки.':'Фонова робота й сповіщення вимкнені.'}</p>${AN.bg?`<p class="sm">${bgN}</p><button class="btn w" id="nC">Забрати фоновий журнал (CSV)</button>`:'<p class="warn sm">Ця версія ще не записує дані у фоні. Онови застосунок.</p><a class="btn pri w" style="color:#fff" href="https://github.com/Laz94/astra-monitor/raw/apk/astra-monitor.apk">Завантажити оновлення (APK)</a>'}${AN.free()?'<p class="ok sm">Робота у фоні дозволена.</p>':'<button class="btn pri w" id="nF">Дозволити роботу у фоні</button>'}<div class="btns"><button class="btn" id="nT">Тест сповіщення</button><button class="btn" id="nS">Дозволи телефона</button></div><p class="mut sm">На Xiaomi обов'язково: «Дозволи телефона» → увімкни «Автозапуск», а контроль батареї постав «Без обмежень».</p>${L.length?'<h2 style="font-size:17px">Останні події</h2>'+L.slice(0,10).map(x=>`<div class="li"><span>${esc(x.m)}<small>${dstr(x.t)}</small></span></div>`).join(''):''}`;
+ if($('nC'))$('nC').onclick=bgCsv;if($('nF'))$('nF').onclick=()=>AN.battery();$('nT').onclick=()=>AN.test();$('nS').onclick=()=>AN.settings()}
 drawNat();document.addEventListener('visibilitychange',()=>{if(!document.hidden)drawNat()});
 $('sScale').onchange=e=>{cfg.scale=+e.target.value;saveCfg()};$('sSnd').onchange=e=>{cfg.snd=+e.target.value;saveCfg()};$('sTank').onchange=e=>{const v=+e.target.value;if(v>10&&v<150){cfg.tank=v;saveCfg()}else e.target.value=cfg.tank};
 const b64e=t=>btoa(unescape(encodeURIComponent(t))),b64d=t=>decodeURIComponent(escape(atob(t)));
@@ -564,12 +585,12 @@ $('xfer').onclick=()=>{const code=mkCode(),L=store.get('last',null),D=store.get(
  $('xC').onclick=()=>{let ok=0;try{if(AN&&AN.copy){AN.copy(code);ok=1}}catch{}if(!ok)try{navigator.clipboard.writeText(code);ok=1}catch{}if(!ok){$('xT').select();document.execCommand('copy')}toast('Скопійовано')};
  $('xL').onclick=()=>{const m=($('xI').value||'').match(/ASTRA1:([A-Za-z0-9+\/=]+)/);let d;try{d=m&&JSON.parse(b64d(m[1]))}catch{}if(!d)return toast('Код не розпізнано. Скопіюй ще раз');
   const mg=(a,b)=>{const x=new Map();[...a,...(b||[])].forEach(o=>o&&o.t&&x.set(o.t,o));return[...x.values()]};
-  regs=mg(regs,d.regs).sort((a,b)=>b.t-a.t).slice(0,60);store.set('regs',regs);snaps=mg(snaps,d.snaps).sort((a,b)=>a.t-b.t).slice(-120);store.set('snaps',snaps);trips=mg(trips,d.trips).sort((a,b)=>b.t-a.t).slice(0,40);store.set('trips',trips);
+  regs=mg(regs,d.regs).sort((a,b)=>b.t-a.t).slice(0,60);store.set('regs',regs);snaps=mg(snaps,d.snaps).sort((a,b)=>a.t-b.t).slice(-300);store.set('snaps',snaps);trips=mg(trips,d.trips).sort((a,b)=>b.t-a.t).slice(0,100);store.set('trips',trips);
   for(const k of['last','dtc']){const n=d[k],o=store.get(k,null);if(n&&n.t&&(!o||n.t>o.t))store.set(k,n)}
   toast('Дані перенесено');setTimeout(()=>location.reload(),800)}};
-$('wipe').onclick=()=>{sheet('<h1>Очистити історію?</h1><p>Зникнуть регенерації, графік сажі й поїздки на цьому телефоні. Повернути їх не можна.</p><div class="btns"><button class="btn" data-x>Скасувати</button><button class="btn dan" id="wY">Очистити</button></div>');$('wY').onclick=()=>{regs=[];snaps=[];trips=[];for(const k of['regs','snaps','trips','lastDist'])store.set(k,k==='lastDist'?null:[]);lastReg=null;closeSh();drawTrips();render(true);toast('Очищено')}};
+$('wipe').onclick=()=>{sheet('<h1>Очистити історію?</h1><p>Зникнуть регенерації, графік сажі й поїздки на цьому телефоні. Повернути їх не можна.</p><div class="btns"><button class="btn" data-x>Скасувати</button><button class="btn dan" id="wY">Очистити</button></div>');$('wY').onclick=()=>{regs=[];snaps=[];trips=[];if(AN&&AN.bgClear)AN.bgClear();for(const k of['regs','snaps','trips','lastDist'])store.set(k,k==='lastDist'?null:[]);lastReg=null;closeSh();drawTrips();render(true);toast('Очищено')}};
 dt0=Date.now()-60000;for(let i=200;i>=0;i--)demo(Date.now()-i*300);
-drawTrips();drawCust();status();const st=store.get('tab','car');go(N.some(n=>n[0]===st)?st:'car');
+drawTrips();drawCust();status();bgSync();const st=store.get('tab','car');go(N.some(n=>n[0]===st)?st:'car');
 setInterval(()=>{if(mode==='demo')demo();derive();watch();accel();if(!document.hidden)render()},300);setInterval(tick,1000);
 addEventListener('resize',()=>render(true));
 }

@@ -1,0 +1,12 @@
+# GitHub стирає кеш після 7 днів без звернень. Без ключа підпису оновлення не ставиться поверх старої версії.
+name: Зберегти ключ підпису
+on:
+  schedule: [{ cron: '17 3 */3 * *' }]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        with: { path: ~/ks, key: astra-signing-v1 }

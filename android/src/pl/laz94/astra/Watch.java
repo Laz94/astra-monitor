@@ -5,6 +5,7 @@ import android.bluetooth.*;
 import android.content.*;
 import android.content.pm.ServiceInfo;
 import android.os.*;
+import java.util.*;
 import org.json.*;
 
 /** Фонова служба: чекає на авто, стежить і надсилає сповіщення. Поки відкритий екран програми, поступається йому адаптером. */
@@ -30,7 +31,8 @@ public class Watch extends Service implements Core.Out {
     super.onCreate(); NotificationManager n = getSystemService(NotificationManager.class);
     NotificationChannel a = new NotificationChannel("live", "Фонова робота", NotificationManager.IMPORTANCE_LOW); a.setShowBadge(false);
     NotificationChannel b = new NotificationChannel("warn", "Регенерація та проблеми", NotificationManager.IMPORTANCE_HIGH); b.enableVibration(true);
-    n.createNotificationChannel(a); n.createNotificationChannel(b);
+    NotificationChannel t = new NotificationChannel("trip", "Підсумок поїздки", NotificationManager.IMPORTANCE_LOW);
+    n.createNotificationChannel(a); n.createNotificationChannel(b); n.createNotificationChannel(t);
   }
   @Override public int onStartCommand(Intent i, int f, int id) {
     try {
@@ -72,12 +74,24 @@ public class Watch extends Service implements Core.Out {
   // ---- Core.Out
   @Override public void live(String t) { if (t.equals(shown) || quit) return; shown = t; try { getSystemService(NotificationManager.class).notify(1, note("live", "Astra Монітор", t, true)); } catch (RuntimeException ignored) {} }
   @Override public void event(String key, String title, String text, boolean urgent) {
-    getSystemService(NotificationManager.class).notify(key.hashCode(), note("warn", title, text, false)); log(this, title);
+    getSystemService(NotificationManager.class).notify(key.hashCode(), note(key.equals("trip") ? "trip" : "warn", title, text, false)); log(this, title);
   }
   static synchronized void log(Context c, String title) {
     try { JSONArray a = new JSONArray(Link.prefs(c).getString("log", "[]")), r = new JSONArray(); r.put(new JSONObject().put("t", System.currentTimeMillis()).put("m", title)); for (int i = 0; i < Math.min(29, a.length()); i++) r.put(a.get(i)); Link.prefs(c).edit().putString("log", r.toString()).apply(); } catch (JSONException ignored) {}
   }
   @Override public String get(String k) { return Link.prefs(this).getString("s_" + k, null); }
   @Override public void put(String k, String v) { Link.prefs(this).edit().putString("s_" + k, v).apply(); }
+  @Override public List<String> plan() {
+    List<String> r = new ArrayList<>(); try { JSONArray a = new JSONArray(Link.prefs(this).getString("plan", "[]")); for (int i = 0; i < a.length(); i++) r.add(a.getString(i)); } catch (JSONException ignored) {} return r;
+  }
+  interface Fill { void to(JSONObject o) throws JSONException; }
+  static JSONObject obj(long t, Fill f) { JSONObject o = new JSONObject(); try { o.put("t", t); f.to(o); } catch (JSONException e) { android.util.Log.w("Astra", "json", e); } return o; }
+  @Override public void row(long t, Map<String, String> raw) { Store.row(this, obj(t, o -> o.put("d", new JSONObject(raw)))); }
+  @Override public void snap(long t, int soot) { Store.add(this, "snaps", obj(t, o -> o.put("v", soot)), 300); }
+  @Override public void burn(long t, int km) { Store.add(this, "regs", obj(t, o -> o.put("km", km)), 60); }
+  @Override public void trip(long t, long end, double sec, double km, int max) { Store.add(this, "trips", obj(t, o -> o.put("e", end).put("s", Math.round(sec)).put("km", Math.round(km * 100) / 100.0).put("l", 0).put("max", max).put("fu", false)), 100); }
+  @Override public void faults(long t, List<String> stored, List<String> waiting) {
+    Store.set(this, "dtc", obj(t, o -> { JSONArray a = new JSONArray(); for (String c : stored) a.put(new JSONObject().put("c", c).put("k", "активна")); for (String c : waiting) a.put(new JSONObject().put("c", c).put("k", "очікує")); o.put("c", a); }));
+  }
   @Override public boolean stop() { return quit || screen; }
 }

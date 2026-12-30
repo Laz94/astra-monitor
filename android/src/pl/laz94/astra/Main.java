@@ -75,6 +75,24 @@ public class Main extends Activity {
     @JavascriptInterface public boolean auto() { return Watch.auto(Main.this); }
     @JavascriptInterface public void setAuto(boolean on) { Link.prefs(Main.this).edit().putBoolean("auto", on).apply(); if (on) Watch.start(Main.this, false); else Watch.stop(Main.this); }
     @JavascriptInterface public String log() { return Link.prefs(Main.this).getString("log", "[]"); }
+    // фоновий запис
+    @JavascriptInterface public String bg() { return Store.all(Main.this); }
+    @JavascriptInterface public String bgLog() { return Store.log(Main.this); }
+    @JavascriptInterface public void bgClear() { Store.clear(Main.this); }
+    @JavascriptInterface public void plan(String codes) { Link.prefs(Main.this).edit().putString("plan", codes).apply(); }
+    @JavascriptInterface public void setDist(int km) { Link.prefs(Main.this).edit().putString("s_dist", "" + km).apply(); }
+    @JavascriptInterface public String getDist() { return Link.prefs(Main.this).getString("s_dist", ""); }
+    @JavascriptInterface public String save(String name, String text) {
+      byte[] b = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+      try {
+        if (Build.VERSION.SDK_INT >= 29) {
+          ContentValues v = new ContentValues(); v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name); v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/csv"); v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+          Uri u = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v); if (u == null) return "";
+          try (OutputStream o = getContentResolver().openOutputStream(u)) { o.write(b); } return "Завантаження/" + name;
+        }
+        File f = new File(getExternalFilesDir(null), name); try (OutputStream o = new FileOutputStream(f)) { o.write(b); } return f.getPath();
+      } catch (IOException | RuntimeException e) { android.util.Log.w("Astra", "csv", e); return ""; }
+    }
     @JavascriptInterface public String devices() {
       JSONArray r = new JSONArray(); try { if (Link.allowed(Main.this)) { BluetoothAdapter a = Link.bt(Main.this); BluetoothDevice f = Link.find(Main.this); if (a != null) for (BluetoothDevice d : a.getBondedDevices()) r.put(new JSONObject().put("n", d.getName()).put("a", d.getAddress()).put("on", f != null && f.getAddress().equals(d.getAddress()))); } } catch (JSONException | SecurityException ignored) {} return r.toString();
     }
