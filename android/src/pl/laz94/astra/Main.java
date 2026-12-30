@@ -40,11 +40,14 @@ public class Main extends Activity {
         try { startActivityForResult(p.createIntent(), 7); return true; } catch (ActivityNotFoundException e) { pick = null; return false; }
       }
     });
-    web.addJavascriptInterface(new Bridge(), "AstraNative"); web.loadUrl(HOME);
+    web.addJavascriptInterface(new Bridge(), "AstraNative"); web.loadUrl(HOME + link(getIntent()));
     List<String> ask = new ArrayList<>(); if (Build.VERSION.SDK_INT >= 31) ask.add(Manifest.permission.BLUETOOTH_CONNECT); if (Build.VERSION.SDK_INT >= 33) ask.add(Manifest.permission.POST_NOTIFICATIONS);
     for (Iterator<String> i = ask.iterator(); i.hasNext(); ) if (checkSelfPermission(i.next()) == android.content.pm.PackageManager.PERMISSION_GRANTED) i.remove();
     if (!ask.isEmpty()) requestPermissions(ask.toArray(new String[0]), 1);
   }
+  /** Посилання astra://garage/#g=… зі сторінки в браузері: лише дані гаража, програма перевіряє їх сама. */
+  private static String link(Intent i) { String s = i == null || i.getData() == null ? "" : i.getDataString(); if (!s.startsWith("astra://garage")) return ""; int h = s.indexOf('#'); String f = h < 0 ? "" : s.substring(h); return f.matches("#(g=[\\w-]+|add=[^\"'<>\\\\\\s]+)") ? f : ""; }
+  @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); String f = link(i); if (!f.isEmpty()) web.evaluateJavascript("window.amLink&&amLink(" + org.json.JSONObject.quote(f) + ")", null); }
   @Override public void onRequestPermissionsResult(int c, String[] p, int[] g) { super.onRequestPermissionsResult(c, p, g); Watch.start(this, false); }
   @Override protected void onActivityResult(int c, int r, Intent d) { super.onActivityResult(c, r, d); if (c == 7 && pick != null) { pick.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r, d)); pick = null; } }
   @Override protected void onStart() { super.onStart(); Watch.setScreen(true); Watch.start(this, false); js("resume", ""); }
