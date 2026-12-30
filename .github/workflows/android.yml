@@ -37,13 +37,15 @@ jobs:
           exit 0
       - name: Publish to branch apk
         run: |
+          # якщо збірка не вдалася, за посиланням лишається попередній робочий APK
+          [ -f out/astra-monitor.apk ] || curl -sfL -o out/astra-monitor.apk https://github.com/$GITHUB_REPOSITORY/raw/apk/astra-monitor.apk || true
           cd out; git init -q -b apk; git add -A; git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Збірка $GITHUB_RUN_NUMBER"
           git push -qf https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY apk
       - name: Try on emulator
         timeout-minutes: 12
         continue-on-error: true
         run: |
-          [ -f out/astra-monitor.apk ] || exit 0
+          grep -q 'BUILD EXIT 0' out/build.txt || exit 0
           cat > /tmp/emu.sh <<'SH'
           set -x
             echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sudo chmod 666 /dev/kvm; ls -l /dev/kvm
