@@ -44,15 +44,26 @@ public class OfflineTest {
     await("document.fonts.check('16px \"Inter Variable\"', 'Їжак')", "true");
   }
 
+  /** Чек намальований у самому тесті, розпізнавання справжнє. */
   @Test
-  public void receiptReaderIsBundled() throws Exception {
+  public void readsReceiptWithoutNetwork() throws Exception {
     await("document.querySelectorAll('#nav button').length", "5");
     js(
-      "Promise.all(['worker.min.js','pol.traineddata.gz','tesseract-core-simd-lstm.wasm.js']" +
-        ".map(f => fetch('ocr/' + f).then(r => r.arrayBuffer()).then(b => b.byteLength > 50000)))" +
-        ".then(r => window.ocr = r.every(Boolean), () => window.ocr = false); 0"
+      "(() => {" +
+        "const open = document.createElement('button'); open.dataset.g = 'scan'; document.body.append(open); open.click();" +
+        "const c = document.createElement('canvas'); c.width = 900; c.height = 420; const x = c.getContext('2d');" +
+        "x.fillStyle = '#eee'; x.fillRect(0, 0, 900, 420); x.fillStyle = '#333'; x.font = '44px monospace';" +
+        "['ORLEN', '2026-01-08 17:42', 'DIESEL', '41,24 L x 6,97 287,44', 'SUMA PLN 287,44']" +
+        ".forEach((t, i) => x.fillText(t, 50, 80 + i * 70));" +
+        "c.toBlob(b => { const d = new DataTransfer(); d.items.add(new File([b], 'chek.png', { type: 'image/png' }));" +
+        "const f = document.getElementById('rcF'); f.files = d.files; f.dispatchEvent(new Event('change')); });" +
+        "})(); 0"
     );
-    await("window.ocr", "true");
+    await(
+      "document.querySelector('[name=liters]')?.value ?? document.getElementById('rcT')?.textContent",
+      "\"41.24\"",
+      90
+    );
   }
 
   @Test
@@ -63,8 +74,16 @@ public class OfflineTest {
   }
 
   private void await(String expression, String expected) throws Exception {
+    await(expression, expected, 30);
+  }
+
+  private void await(String expression, String expected, int seconds) throws Exception {
     String last = "";
-    for (long end = SystemClock.uptimeMillis() + 30000; SystemClock.uptimeMillis() < end; SystemClock.sleep(200)) {
+    for (
+      long end = SystemClock.uptimeMillis() + seconds * 1000L;
+      SystemClock.uptimeMillis() < end;
+      SystemClock.sleep(200)
+    ) {
       last = js(expression);
       if (expected.equals(last)) return;
     }

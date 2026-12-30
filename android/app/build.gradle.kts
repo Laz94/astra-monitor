@@ -43,7 +43,7 @@ android {
     }
 
     buildFeatures { buildConfig = true }
-    androidResources { noCompress += listOf("gz", "woff2", "webp") }
+    androidResources { noCompress += listOf("traineddata", "woff2", "webp") }
     lint { abortOnError = true; warningsAsErrors = false }
 }
 

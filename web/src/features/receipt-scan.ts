@@ -53,6 +53,8 @@ async function recognize(file: File): Promise<string> {
       workerPath: base + 'worker.min.js',
       corePath: base + 'tesseract-core-simd-lstm.wasm.js',
       langPath: base.replace(/\/$/, ''),
+      // словник стиснений, але без «.gz» у назві: збирач Android такі файли розпаковує й перейменовує
+      gzip: false,
       workerBlobURL: false,
       cacheMethod: 'none',
       logger: (m) => {

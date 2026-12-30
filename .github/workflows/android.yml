@@ -43,7 +43,7 @@ jobs:
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$bt/apksigner" verify --print-certs out/astra-monitor.apk | tee out/signature.txt
           grep -q 18fe56f18f92297783cb065bc171d50ab9eef0048cf20c82830f5ed370c1bf86 out/signature.txt
-          unzip -l out/astra-monitor.apk | grep -E 'assets/web/(index.html|ocr/pol.traineddata.gz)'
+          for f in index.html ocr/pol.traineddata; do unzip -l out/astra-monitor.apk | grep "assets/web/$f"; done
           ls -la out
       - uses: actions/upload-artifact@v4
         with:

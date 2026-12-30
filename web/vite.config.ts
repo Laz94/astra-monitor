@@ -20,7 +20,7 @@ function ocrFiles(): Plugin {
       join(packageDir('tesseract.js-core'), 'tesseract-core-simd-lstm.wasm.js'),
       'tesseract-core-simd-lstm.wasm.js',
     ],
-    [join(packageDir('@tesseract.js-data/pol'), '4.0.0_best_int/pol.traineddata.gz'), 'pol.traineddata.gz'],
+    [join(packageDir('@tesseract.js-data/pol'), '4.0.0_best_int/pol.traineddata.gz'), 'pol.traineddata'],
   ];
   let outDir = 'dist';
   return {
