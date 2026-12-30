@@ -63,10 +63,11 @@ public class Watch extends Service implements Core.Out {
             if (!screen && !quit) { final PowerManager.WakeLock k = l; Core c = new Core(sock.getInputStream(), sock.getOutputStream(), this) { @Override int[] ask(String q) throws java.io.IOException { k.acquire(30000); return super.ask(q); } }; c.run(); }
           } catch (Exception e) { android.util.Log.i("Astra", "link: " + e.getMessage()); }
           finally { drop(); sock = null; if (l.isHeld()) l.release(); }
+          if (near && !screen) Sync.go(this, 0);
           if (!screen) live("Чекаю на авто");
         } else live(Link.allowed(this) ? "Увімкни Bluetooth і спар V-LINK" : "Немає дозволу на Bluetooth");
       }
-      far = near ? 0 : far + 1;
+      Sync.go(this, near ? 60000 : 21600000); far = near ? 0 : far + 1;
       synchronized (bell) { if (!hurry) try { bell.wait(screen ? 600000 : far > 10 ? 120000 : 45000); } catch (InterruptedException e) { if (quit) return; } if (hurry) { hurry = false; far = 0; } }
       Core.nap(1500);
     }
@@ -86,7 +87,7 @@ public class Watch extends Service implements Core.Out {
   }
   interface Fill { void to(JSONObject o) throws JSONException; }
   static JSONObject obj(long t, Fill f) { JSONObject o = new JSONObject(); try { o.put("t", t); f.to(o); } catch (JSONException e) { android.util.Log.w("Astra", "json", e); } return o; }
-  @Override public void row(long t, Map<String, String> raw) { Store.row(this, obj(t, o -> o.put("d", new JSONObject(raw)))); }
+  @Override public void row(long t, Map<String, String> raw) { Store.row(this, obj(t, o -> o.put("d", new JSONObject(raw)))); Sync.go(this, 55000); }
   @Override public void snap(long t, int soot) { Store.add(this, "snaps", obj(t, o -> o.put("v", soot)), 300); }
   @Override public void burn(long t, int km) { Store.add(this, "regs", obj(t, o -> o.put("km", km)), 60); }
   @Override public void trip(long t, long end, double sec, double km, int max) { Store.add(this, "trips", obj(t, o -> o.put("e", end).put("s", Math.round(sec)).put("km", Math.round(km * 100) / 100.0).put("l", 0).put("max", max).put("fu", false)), 100); }

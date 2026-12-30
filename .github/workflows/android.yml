@@ -34,6 +34,7 @@ jobs:
             $BT/apksigner verify -v --print-certs ../out/astra-monitor.apk
             $BT/aapt2 dump badging ../out/astra-monitor.apk
           ) > out/build.txt 2>&1; echo "BUILD EXIT $?" >> out/build.txt
+          T=$(($(date +%s)*1000)); mkdir -p /tmp/mt; javac -encoding UTF-8 -d /tmp/mt android/src/pl/laz94/astra/Mqtt.java android/test/MqttTest.java && java -cp /tmp/mt pl.laz94.astra.MqttTest '{"v":1,"trips":[{"t":'$T',"e":'$T',"s":900,"km":12.3,"l":0,"max":90,"fu":false}],"snaps":[{"t":'$T',"v":41}],"dtc":{"t":'$T',"c":[]},"last":{"t":'$T',"d":{"22336A":"29","0105":"82","010C":"0C80"}}}' >> out/build.txt 2>&1
           exit 0
       - name: Publish to branch apk
         run: |

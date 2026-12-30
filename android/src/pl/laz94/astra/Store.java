@@ -36,5 +36,5 @@ final class Store {
     } catch (IOException e) { android.util.Log.w("Astra", "row", e); }
   }
   static synchronized String log(Context c) { return text(f(c, "bg.old")) + text(f(c, "bg.log")); }
-  static synchronized void clear(Context c) { d = new JSONObject(); for (String n : new String[]{"bg.json", "bg.log", "bg.old"}) f(c, n).delete(); Link.prefs(c).edit().remove("s_trip").remove("s_burns").remove("s_dist").apply(); }
+  static synchronized void clear(Context c) { d = new JSONObject(); try { d.put("cut", System.currentTimeMillis()); } catch (JSONException ignored) {} for (String n : new String[]{"bg.json", "bg.log", "bg.old"}) f(c, n).delete(); Link.prefs(c).edit().remove("s_trip").remove("s_burns").remove("s_dist").apply(); save(c); }
 }
