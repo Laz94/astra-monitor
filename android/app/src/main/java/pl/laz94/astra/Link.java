@@ -34,6 +34,16 @@ final class Link {
     return n != null && n.toUpperCase(Locale.ROOT).matches(".*(V-?LINK|OBD|ELM|VGATE|ICAR|VIECAR|VEEPEAK).*");
   }
 
+  /** Назва адаптера. Дозвіл можуть забрати просто під час роботи, тож без нього лишається звична. */
+  static String name(BluetoothDevice d) {
+    try {
+      String n = d.getName();
+      return n == null ? "V-LINK" : n;
+    } catch (SecurityException e) {
+      return "V-LINK";
+    }
+  }
+
   static BluetoothDevice find(Context c) {
     if (!allowed(c)) return null;
     BluetoothAdapter a = bt(c);

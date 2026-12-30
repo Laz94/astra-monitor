@@ -207,8 +207,8 @@ public class Main extends Activity {
           return;
         }
         sock = s;
-        String n = d.getName();
-        js("open", n == null ? "V-LINK" : n);
+        String n = Link.name(d);
+        js("open", n);
         byte[] buf = new byte[1024];
         try {
           InputStream in = s.getInputStream();

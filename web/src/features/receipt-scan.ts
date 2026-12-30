@@ -1,5 +1,6 @@
 import type { Worker } from 'tesseract.js';
 import { $, openSheet } from '../app/dom';
+import { native } from '../app/platform';
 import { app } from '../app/state';
 import { today } from '../core/format';
 import { readReceipt, type Receipt } from '../core/receipt';
@@ -14,7 +15,7 @@ const MAX_SIDE = 2000;
 export function openReceiptScan(): void {
   openSheet(`<h1>Чек</h1><p class="mut">Сфотографуй чек рівно й близько, без тіней. Програма прочитає дату, суму й літри, а ти перевіриш перед збереженням.</p>
     <input type="file" accept="image/*" id="rcF" hidden>
-    <button class="btn pri w" id="rcB">Вибрати або зробити фото</button>
+    <button class="btn pri w" id="rcB">${native ? 'Вибрати фото' : 'Вибрати або зробити фото'}</button>
     <div id="rcS" hidden><p id="rcT" class="mut"></p><div class="bar"><i id="rcP" style="width:0"></i></div></div>
     <p class="mut sm">Працює в телефоні. Фото нікуди не надсилається.</p>
     <button class="btn w" data-x>Закрити</button>`);

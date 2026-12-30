@@ -1101,3 +1101,20 @@ a.li {
     bottom: 40px;
   }
 }
+
+.advice.warn,
+.advice.bad,
+.advice.ok {
+  color: var(--ink);
+}
+.li > .lk {
+  flex: none !important;
+}
+.nw {
+  white-space: nowrap;
+}
+@media (min-width: 900px) {
+  #regs.b div {
+    max-width: none;
+  }
+}

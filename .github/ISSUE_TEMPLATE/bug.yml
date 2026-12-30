@@ -1,0 +1,15 @@
+name: Щось не працює
+description: Помилка в програмі
+body:
+  - type: markdown
+    attributes: { value: 'Не додавай VIN, номер авто, QR-код чи «код даних»: issue бачать усі.' }
+  - type: textarea
+    id: what
+    attributes: { label: Що сталося і що мало статися }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Версія, description: 'Ще → Налаштування → Про програму' }
+  - type: input
+    id: phone
+    attributes: { label: Телефон і адаптер }

@@ -69,7 +69,7 @@ export function drawTrips() {
   $('trips').innerHTML =
     L.map(
       (t) =>
-        `<div class="li"><span>${dateTime(t.t)}<small>${Math.round(t.s / 60)} хв, у середньому ${t.s ? Math.round((t.km / t.s) * 3600) : 0}, макс. ${Math.round(t.max)} км/год</small></span><span style="text-align:right;flex:none"><span class="num">${t.km.toFixed(1).replace('.', ',')}<i>км</i></span>${app.costPerKm && t.km >= 1 ? `<small>≈ ${(t.km * app.costPerKm).toFixed(t.km * app.costPerKm < 10 ? 1 : 0).replace('.', ',')} zł</small>` : ''}</span></div>`,
+        `<div class="li"><span>${dateTime(t.t)}<small>${Math.round(t.s / 60)} хв, у середньому ${t.s ? Math.round((t.km / t.s) * 3600) : 0}, <span class="nw">макс. ${Math.round(t.max)} км/год</span></small></span><span style="text-align:right;flex:none"><span class="num">${t.km.toFixed(1).replace('.', ',')}<i>км</i></span>${app.costPerKm && t.km >= 1 ? `<small>≈ ${(t.km * app.costPerKm).toFixed(t.km * app.costPerKm < 10 ? 1 : 0).replace('.', ',')} zł</small>` : ''}</span></div>`,
     ).join('') +
       (app.trips.length > 8
         ? `<button class="lk" id="tM" style="width:100%;padding:14px 0;text-align:center">${app.showAllTrips ? 'Згорнути' : 'Показати всі (' + app.trips.length + ')'}</button>`

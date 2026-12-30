@@ -45,7 +45,7 @@ export async function openSession(kind: string, quiet: boolean) {
     app.audio ??= new (window.AudioContext || (window as any).webkitAudioContext)();
   } catch {}
   try {
-    drawStatus('off', 'Підключаюсь…', 'Обери адаптер у списку');
+    drawStatus('off', 'Підключаюсь…', native ? 'Шукаю V-LINK' : 'Обери адаптер у списку');
     app.link = await (kind === 'nat'
       ? openNative()
       : kind === 'spp' || kind === 'new' || kind === 'any'
