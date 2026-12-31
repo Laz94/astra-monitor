@@ -15,7 +15,7 @@ const row = (t: number, cool: number, soot: number, fuel: number, odo?: number) 
     '0105': hex(cool + 40, 1),
     '22336A': hex(soot, 1),
     '012F': hex(Math.round(fuel * 2.55), 1),
-    ...(odo ? { '01A6': hex(odo * 10, 4) } : {}),
+    ...(odo ? { '1ADF': hex(odo * 64, 4) } : {}),
   },
 });
 /** Учора поїздка, сьогодні ще одна після заправки */
