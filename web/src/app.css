@@ -1158,3 +1158,5 @@ a.li {
 #conBtn.pri small {
   opacity: 0.72;
 }
+
+*,*::before,*::after{animation:none!important;transition:none!important}
