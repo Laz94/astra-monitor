@@ -144,10 +144,6 @@ export function render(force?: boolean) {
     $('vT').className = E ? 'bad' : is[0]?.[1] || (any && due ? 'warn' : '');
     app.verdictTarget = any && E ? 'err' : any && clean && due ? 'gar' : '';
     $('vS').classList.toggle('go', !!app.verdictTarget);
-    $('hero').style.setProperty(
-      '--g',
-      is[0]?.[1] === 'bad' ? '#b3261e' : is[0]?.[1] === 'warn' ? '#8a6212' : '#5b6067',
-    );
     setText(
       'vS',
       !any
