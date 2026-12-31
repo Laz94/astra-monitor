@@ -25,6 +25,11 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
+      # чужі сервери можуть бути недоступні, тому це попередження, а не помилка
+      - name: Живий обмін через публічні сервери
+        continue-on-error: true
+        env: { LIVE_BROKERS: '1' }
+        run: npx playwright test live --project=chrome
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: playwright-report, path: web/playwright-report, retention-days: 7 }
