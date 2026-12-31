@@ -37,7 +37,10 @@ function ocrFiles(): Plugin {
 
 export default defineConfig({
   base: './',
-  define: { __APP_VERSION__: JSON.stringify(process.env.APP_VERSION ?? version) },
+  define: {
+    __APP_VERSION__: JSON.stringify(process.env.APP_VERSION ?? version),
+    __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10).split('-').reverse().join('.')),
+  },
   build: { target: 'es2022', assetsInlineLimit: 0, sourcemap: false, chunkSizeWarningLimit: 600 },
   plugins: [ocrFiles(), serviceWorker({ exclude: /^ocr\// })],
 });

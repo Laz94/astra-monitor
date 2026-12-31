@@ -334,8 +334,8 @@ a {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  -webkit-mask: linear-gradient(#000 62%, transparent);
-  mask: linear-gradient(#000 62%, transparent);
+  -webkit-mask: linear-gradient(transparent, #000 16%, #000 62%, transparent);
+  mask: linear-gradient(transparent, #000 16%, #000 62%, transparent);
 }
 #verdict {
   margin: 6px 0 18px;
@@ -1144,4 +1144,7 @@ a.li {
 }
 #conBtn.pri small {
   opacity: 0.72;
+}
+#first {
+  margin-bottom: 14px;
 }
