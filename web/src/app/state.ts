@@ -187,7 +187,6 @@ export const app = {
   moreView: 'trip',
   enterTimer: 0 as any,
   openSensorId: null as string | null,
-  gaugeKey: '',
   backgroundAt: 0,
   backgroundNote: '',
   faultsShownAt: 0,

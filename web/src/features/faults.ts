@@ -1,12 +1,13 @@
 import { $, closeSheet, openSheet, sleep, toast } from '../app/dom';
 import { TABS } from '../app/router';
 import { app, store, value } from '../app/state';
-import { celsius, hexId, percent, toHex, u16, uint } from '../core/bytes';
-import { describeDtc, dtcCode } from '../core/dtc';
+import { hexId, toHex, uint } from '../core/bytes';
+import { describeDtc, dtcCode, loadStandardNames } from '../core/dtc';
 import { FAULT_MODES, mergeFaults, readCodes, readReadiness } from '../core/faults';
 import { escapeHtml } from '../core/format';
 import type { Fault } from '../core/types';
 import { copyReport } from './logger';
+import { drawEcu, readEcu, readFreezeFrame } from './ecu';
 import { askPid, parseFrames } from '../obd/protocol';
 import { exclusive, sendCommand } from '../obd/transport';
 
@@ -18,14 +19,6 @@ export const faultCard = (e) => {
 };
 
 /* GMLAN: запит 24X, відповідь 64X, список помилок окремими кадрами 54X. Лише читання. */
-/** Показники, які блок зберіг у момент появи помилки. */
-const FREEZE_FRAME: [pid: string, read: (b: number[]) => number, unit: string][] = [
-  ['0C', (b) => u16(b) / 4, 'об/хв'],
-  ['0D', (b) => b[0], 'км/год'],
-  ['05', (b) => celsius(b[0]), '°C'],
-  ['04', (b) => percent(b[0]), '% навантаження'],
-];
-
 interface ScanResult {
   faults: Fault[];
   monitors: number[] | null;
@@ -59,16 +52,6 @@ const scanEngine = (): Promise<ScanResult> =>
     return { faults, monitors, frozen: faults.length ? await readFreezeFrame() : [] };
   });
 
-async function readFreezeFrame(): Promise<string[]> {
-  const out: string[] = [];
-  for (const [pid, read, unit] of FREEZE_FRAME) {
-    const replies = parseFrames(await sendCommand(`02${pid}00`));
-    const found = replies.find((x) => x.b[0] === 0x42 && x.b[1] === parseInt(pid, 16));
-    if (found && found.b.length > 3) out.push(`${Math.round(read(found.b.slice(3)))} ${unit}`);
-  }
-  return out;
-}
-
 function drawReadiness(monitors: number[]): void {
   const { lamp, tests } = readReadiness(monitors);
   const row = (name: string, level: string, text: string) =>
@@ -83,7 +66,7 @@ function drawScan({ faults, monitors, frozen }: ScanResult): void {
   const count = faults.length;
   $('errs').innerHTML =
     faults.map(faultCard).join('') +
-    (frozen.length ? `<p class="mut">Стан у момент помилки: ${frozen.join(', ')}.</p>` : '') +
+    (frozen.length ? `<h2>Стан у момент помилки</h2><div class="grp">${frozen.join('')}</div>` : '') +
     (app.mode === 'demo' ? '<p class="mut sm">Приклад із демо, не з твоєї машини.</p>' : '');
   $('clr').hidden = !count;
   if (monitors) drawReadiness(monitors);
@@ -112,7 +95,14 @@ async function scan(): Promise<void> {
       const c = result.faults.map((e) => ({ c: e.c, k: e.k, d: describeDtc(e.c)[0] }));
       store.set('dtc', { t: Date.now(), c });
     }
+    await loadStandardNames().catch(() => {});
     drawScan(result);
+    if (!demo) {
+      button.textContent = 'Читаю тести блока…';
+      const report = await exclusive(readEcu);
+      store.set('ecu', report);
+      drawEcu(report);
+    }
   } catch (e) {
     $('errs').innerHTML = `<p class="bad">${escapeHtml(e.message || 'Не вдалося зчитати')}</p>`;
   }
@@ -198,7 +188,7 @@ function moduleRow(m: ModuleReport): string {
     : m.codes.length
       ? ['warn', 'Помилок: ' + m.codes.length]
       : ['ok', 'Без помилок'];
-  return `<div class="li"><span>${m.name}<small>${facts.filter(Boolean).join(', ')}</small>${m.codes.length ? `<small class="warn">${m.codes.join(', ')}</small>` : ''}</span><b class="${level}">${text}</b></div>`;
+  return `<div class="li"><span>${m.name}<small>${facts.filter(Boolean).join(', ')}</small>${m.codes.length ? `<small class="warn">${m.codes.map((c) => `${c}: ${escapeHtml(describeDtc(c)[0])}`).join('<br>')}</small>` : ''}</span><b class="${level}">${text}</b></div>`;
 }
 
 async function scanModules(): Promise<void> {
@@ -208,6 +198,7 @@ async function scanModules(): Promise<void> {
   button.disabled = true;
   app.pollPaused = 1;
   const reports: ModuleReport[] = [];
+  await loadStandardNames().catch(() => {});
   try {
     await exclusive(async () => {
       try {
@@ -232,6 +223,8 @@ async function scanModules(): Promise<void> {
 }
 
 export function initFaults(): void {
+  drawEcu();
+  void loadStandardNames().catch(() => {});
   $('scan').onclick = scan;
   $('mods').onclick = scanModules;
   $('rep').onclick = copyReport;

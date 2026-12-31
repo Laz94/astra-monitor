@@ -1,5 +1,6 @@
 import { daySeries } from '../features/recorder';
 import { drawTimeChart } from './chart';
+import { dialButton, dialSvg, type Dial } from './dial';
 import { DEMO_BURNS, DEMO_SOOT } from './demo';
 import { $, openSheet, patchHtml, setText, statusColor } from './dom';
 import { SENSOR_ICON, icon } from './icons';
@@ -85,32 +86,29 @@ export function drawSensor() {
   }
 }
 
-export const gaugePoint = (v, r) => {
-  const a = ((135 + v * 270) * Math.PI) / 180;
-  return [150 + r * Math.cos(a), 150 + r * Math.sin(a)];
-};
+/** Три головні прилади на першому екрані. Показуємо лише ті, на які є дані. */
+const DIALS: Pick<Dial, 'id' | 'label' | 'lo' | 'hi' | 'marks' | 'danger'>[] = [
+  { id: 'soot', label: 'Сажа', lo: 0, hi: 120, marks: [0, 30, 60, 90, 120], danger: [100, 120] },
+  { id: 'cool', label: 'Двигун', lo: 40, hi: 130, marks: [40, 70, 100, 130], danger: [108, 130] },
+  { id: 'fuel', label: 'Бак', lo: 0, hi: 100, marks: [0, 25, 50, 75, 100], danger: [0, 12] },
+];
 
-export const gaugeArc = (v, r) => {
-  const [a, b] = gaugePoint(0, r);
-  const [c, d] = gaugePoint(v, r);
-  return `M${a.toFixed(1)} ${b.toFixed(1)}A${r} ${r} 0 ${v > 0.667 ? 1 : 0} 1 ${c.toFixed(1)} ${d.toFixed(1)}`;
-};
+const homeDials = (): string =>
+  DIALS.flatMap((d) => {
+    const s = sensorById(d.id);
+    const v = value(d.id);
+    if (!s || v == null) return [];
+    const [level] = assess(s);
+    return dialButton({
+      ...d,
+      value: v,
+      text: formatValue(s, v),
+      unit: s.u,
+      level: level === 'ok' ? '' : level,
+    });
+  }).join('');
 
-export function drawGauge(v, c) {
-  const p = Math.max(0.001, Math.min(1, (v || 0) / 100));
-  const [x, y] = gaugePoint(p, 118);
-  let t = '';
-  for (let i = 0; i <= 40; i++) {
-    const q = i / 40;
-    const [a, b] = gaugePoint(q, i % 10 ? 96 : 92);
-    const [d, e] = gaugePoint(q, 101);
-    t += `<path d="M${a.toFixed(1)} ${b.toFixed(1)}L${d.toFixed(1)} ${e.toFixed(1)}" stroke="${q <= p && v != null ? c : '#ffffff'}" opacity="${q <= p && v != null ? 0.9 : 0.16}" stroke-width="${i % 10 ? 1.5 : 2.5}"></path>`;
-  }
-  patchHtml($('gg'), '');
-  $('gg')._h = '';
-  $('gg').innerHTML =
-    `<defs><linearGradient id="gr" x1="0" y1="1" x2="1" y2="0"><stop stop-color="${c}" stop-opacity=".45"/><stop offset="1" stop-color="${c}"/></linearGradient></defs><path d="${gaugeArc(1, 118)}" fill="none" stroke="#ffffff" stroke-opacity=".08" stroke-width="16" stroke-linecap="round"/><path d="${gaugeArc(0.999, 118)}" fill="none" stroke="#ff5f57" stroke-opacity=".0"/>${t}${v == null ? '' : `<path d="${gaugeArc(p, 118)}" fill="none" stroke="${c}" stroke-opacity=".16" stroke-width="30" stroke-linecap="round"/><path d="${gaugeArc(p, 118)}" fill="none" stroke="url(#gr)" stroke-width="16" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="4.500" fill="#fff"/>`}`;
-}
+const SOOT_DIAL = { ...DIALS[0], marks: [0, 20, 40, 60, 80, 100, 120] };
 
 export function render(force?: boolean) {
   if (app.tab === 'car') {
@@ -148,7 +146,7 @@ export function render(force?: boolean) {
     $('vS').classList.toggle('go', !!app.verdictTarget);
     $('hero').style.setProperty(
       '--g',
-      is[0]?.[1] === 'bad' ? '#d8392f' : is[0]?.[1] === 'warn' ? '#b9801c' : '#2b74e0',
+      is[0]?.[1] === 'bad' ? '#b3261e' : is[0]?.[1] === 'warn' ? '#8a6212' : '#5b6067',
     );
     setText(
       'vS',
@@ -178,11 +176,12 @@ export function render(force?: boolean) {
                   ? 'Без зауважень: ' + okN.join(', ') + '.'
                   : '',
     );
+    patchHtml($('dials'), homeDials());
     patchHtml(
       $('homeTiles'),
       cfg.fav
         .map(sensorById)
-        .filter((s) => s && (app.mode === 'demo' || value(s.id) != null))
+        .filter((s) => s && value(s.id) != null && !DIALS.some((d) => d.id === s.id))
         .map(sensorTile)
         .join(''),
     );
@@ -197,15 +196,10 @@ export function render(force?: boolean) {
         ? app.burns.slice(0, 5).reduce((q, x) => q + x.km, 0) / Math.min(5, app.burns.length)
         : 0);
     const d = value('dist');
-    const cc = statusColor(c === 'ok' ? '' : c);
-    const gk = Math.round(v ?? -1) + cc;
-    if (gk !== app.gaugeKey) {
-      app.gaugeKey = gk;
-      drawGauge(v, cc);
-    }
+    patchHtml($('gg'), dialSvg({ ...SOOT_DIAL, value: v ?? null, text: '', unit: '' }, 48));
     patchHtml($('dSoot'), v == null ? '—' : formatValue(s, v) + '<i>%</i>');
     setText('dJ', t);
-    $('dJ').className = 'sm ' + c;
+    $('dJ').className = 'sm ' + (c === 'ok' ? 'mut' : c);
     $('nxt').hidden = d == null;
     setText('nK', d == null ? '' : Math.round(d) + ' км');
     setText('nA', a > 0 ? Math.round(a) + ' км' : '');

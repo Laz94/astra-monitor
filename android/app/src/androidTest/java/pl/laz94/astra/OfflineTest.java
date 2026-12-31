@@ -41,7 +41,7 @@ public class OfflineTest {
     await("document.querySelectorAll('#nav button').length", "5");
     assertEquals("\"" + BuildConfig.VERSION_NAME + "\"", js("AstraNative.version()"));
     await("document.getElementById('carImg').naturalWidth > 0", "true");
-    await("document.fonts.check('16px \"Inter Variable\"', 'Їжак')", "true");
+    await("document.fonts.check('16px \"Sofia Sans Variable\"', 'Їжак')", "true");
   }
 
   /** Чек намальований у самому тесті, розпізнавання справжнє. */

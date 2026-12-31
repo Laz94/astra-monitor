@@ -15,7 +15,7 @@ test('iPhone бачить дані Android, а сервер — лише шиф�
 
   const viewer = await iphone(`/#k=${key}`);
   await closeSheet(viewer);
-  await expect(viewer.locator('#homeTiles [data-s="soot"] .num')).toHaveText('64%');
+  await expect(viewer.locator('#t-car [data-s="soot"] .num')).toHaveText('64%');
   await tab(viewer, 'Гараж');
   await expect(viewer.locator('#gBody')).toContainText(/150\s000|150\s04/);
   await tab(viewer, 'Ще');

@@ -40,7 +40,7 @@ export const STATUS_LABEL = {
   none: 'Немає даних',
 };
 
-export const statusClass = (l) => (l === 'none' ? 'mut' : l);
+export const statusClass = (l) => (l === 'none' || l === 'ok' ? 'mut' : l);
 
 export const dueText = (r) =>
   r.lv === 'none'
@@ -64,7 +64,7 @@ export const dueText = (r) =>
           .join(', ');
 
 export const progressBar = (p, l) =>
-  `<span class="bar" style="display:block;height:5px;margin-top:8px"><i style="width:${Math.min(100, p * 100).toFixed(0)}%;background:${statusColor(l)}"></i></span>`;
+  `<span class="bar" style="display:block;height:5px;margin-top:8px"><i style="width:${Math.min(100, p * 100).toFixed(0)}%;background:${statusColor(l === 'ok' ? '' : l)}"></i></span>`;
 
 export const planRow = (r) =>
   `<button class="li" data-g="item" data-i="${escapeOrEmpty(r.it.id)}"><span class="ic">${icon(PLAN_ICONS[r.it.id] || 'gau')}</span><span>${escapeOrEmpty(r.it.name)}<small>${dueText(r)}</small>${r.lv === 'none' ? '' : progressBar(r.p, r.lv)}</span><b class="sm ${statusClass(r.lv)}">${STATUS_LABEL[r.lv]}</b></button>`;
@@ -251,16 +251,16 @@ export function moneyHtml() {
    .map((x) => {
      const t = x.f + x.s + x.o;
      return `<div><span style="height:${Math.max(2, (t / mx) * 96).toFixed(0)}px">${[
-       ['f', '#4c9bff'],
-       ['s', '#3ddc97'],
-       ['o', '#ffc24b'],
+       ['f', '#eef0ee'],
+       ['s', '#7ea6c4'],
+       ['o', '#62676d'],
      ]
        .map(([a, c]) => (x[a] ? `<i style="height:${(x[a] / t) * 100}%;background:${c}"></i>` : ''))
        .join('')}</span>${x.m}</div>`;
    })
    .join(
      '',
-   )}</div><p class="mut sm"><b style="color:#4c9bff">■</b> пальне &nbsp;<b class="ok">■</b> сервіс &nbsp;<b class="warn">■</b> інше</p></div>
+   )}</div><p class="mut sm"><b style="color:#eef0ee">■</b> пальне &nbsp;<b style="color:#7ea6c4">■</b> сервіс &nbsp;<b style="color:#8b9096">■</b> інше</p></div>
  ${ks.length ? `<h2>На що йдуть гроші</h2><div class="panel">${ks.map((c) => `<div style="margin:10px 0"><div class="row"><span>${category(c)}</span><b>${money(cat[c], 0)} <span class="mut sm">${Math.round((cat[c] / tot) * 100)}%</span></b></div>${progressBar(cat[c] / cat[ks[0]], '')}</div>`).join('')}</div>` : ''}
  ${
    sg1.length
