@@ -12,7 +12,7 @@ describe('формули датчиків', () => {
     ['volt', [0x37, 0x78], 14.2],
     ['rail', [0x0c, 0x80], 320],
     ['dist', [0x00, 0xd2], 210],
-    ['odo', [0x00, 0x12, 0xd6, 0x87], 123456.7],
+    ['odo', [0x00, 0x24, 0xd7, 0x40], 37725],
   ])('%s', (id, bytes, expected) => {
     expect(read(id, bytes)).toBeCloseTo(expected, 1);
   });
@@ -53,6 +53,10 @@ describe('decodeRaw', () => {
   it('враховує шкалу сажі з налаштувань', () => {
     sensorContext.sootScale = () => 100 / 255;
     expect(decodeRaw({ '22336A': 'FF' }).soot).toBeCloseTo(100);
+  });
+
+  it('читає одометр Opel і тривалість випалу', () => {
+    expect(decodeRaw({ '1ADF': '0024D740', '2220F9': '18' })).toMatchObject({ odo: 37725, rgT: 192 });
   });
 
   it('пропускає неправдоподібне й порожнє замість вигаданих цифр', () => {
