@@ -35,7 +35,9 @@ export function drawStatus(dot?: string, title?: string, note?: string) {
   $('stT').textContent = title ?? d[1];
   $('stS').textContent = note ?? d[2];
   $('pT').textContent = title ? "З'єднання" : d[3];
-  $('conBtn').className = app.mode === 'on' ? 'q' : 'pri';
+  // велика кнопка лише там, де без неї нічого не почнеться; далі це рядок стану
+  $('conBtn').className = app.mode === 'on' || Object.keys(app.values).length ? 'q' : 'pri';
+  if (app.mode === 'demo') $('conBtn').className = 'pri';
 }
 
 export const explainMissingPort = () => {

@@ -78,12 +78,12 @@ export function drawTrips() {
   const k = wk.reduce((a, t) => a + t.km, 0);
   const c = wk.reduce((a, t) => a + tripCost(t), 0);
   $('week').innerHTML = app.trips.length
-    ? `<div class="tiles" style="margin-bottom:12px"><div class="tile"><small>${icon('road')}<span>За 7 днів</span></small><span class="num">${Math.round(k)}<i>км</i></span></div><div class="tile"><small>${icon('fuel')}<span>Пальне за 7 днів</span></small><span class="num">${c ? '≈ ' + Math.round(c) : '—'}<i>zł</i></span></div></div>`
+    ? `<div class="tiles" style="margin-bottom:12px"><div class="tile"><small>${icon('road')}<span>За 7 днів</span></small><span class="num">${Math.round(k)}<i>км</i></span></div>${c ? `<div class="tile"><small>${icon('fuel')}<span>Пальне за 7 днів</span></small><span class="num">≈ ${Math.round(c)}<i>zł</i></span></div>` : `<div class="tile"><small><span>Поїздок</span></small><span class="num">${wk.length}</span></div>`}</div>`
     : '';
   $('trips').innerHTML =
     L.map(
       (t) =>
-        `<button class="li" data-trip="${t.t}"><span>${dateTime(t.t)}<small>${Math.round(t.s / 60)} хв, ${t.fu && t.km > 0.5 ? `≈ ${((t.l / t.km) * 100).toFixed(1).replace('.', ',')} л/100 км` : `у середньому ${t.s ? Math.round((t.km / t.s) * 3600) : 0}`}, <span class="nw">макс. ${Math.round(t.max)} км/год</span></small></span><span style="text-align:right;flex:none"><span class="num">${t.km.toFixed(1).replace('.', ',')}<i>км</i></span>${costText(t)}</span></button>`,
+        `<button class="li" data-trip="${t.t}"><span>${dateTime(t.t)}<small>${Math.round(t.s / 60)} хв, ${t.fu && t.km > 0.5 ? `≈ ${((t.l / t.km) * 100).toFixed(1).replace('.', ',')} л/100 км` : `сер. ${t.s ? Math.round((t.km / t.s) * 3600) : 0}`}, <span class="nw">макс. ${Math.round(t.max)} км/год</span></small></span><span style="text-align:right;flex:none"><span class="num">${t.km.toFixed(1).replace('.', ',')}<i>км</i></span>${costText(t)}</span></button>`,
     ).join('') +
       (app.trips.length > 8
         ? `<button class="lk" id="tM" style="width:100%;padding:14px 0;text-align:center">${app.showAllTrips ? 'Згорнути' : 'Показати всі (' + app.trips.length + ')'}</button>`

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Запускає емулятор Android, проганяє тести на справжньому WebView і відкриває підписаний застосунок.
 set -euo pipefail
+trap 'code=$?; [ $code = 0 ] || { echo "— Журнал емулятора"; tail -40 /tmp/emulator.log; free -m; "$adb" devices; }' EXIT
 
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
 sudo udevadm control --reload-rules

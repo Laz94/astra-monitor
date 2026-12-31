@@ -67,7 +67,7 @@ export function initTools() {
   };
   $('cmdB').onclick = async () => {
     const c = $('cmd').value.toUpperCase().replace(/\s/g, '');
-    if (!/^(AT(I|RV|DP|DPN|@1)|0[12][0-9A-F]{2,4}|0[37A]|09[0-9A-F]{2}|22[0-9A-F]{4})$/.test(c)) {
+    if (!/^(AT(I|RV|DP|DPN|@1)|0[12][0-9A-F]{2,4}|0[37A]|0[69][0-9A-F]{2}|22[0-9A-F]{4})$/.test(c)) {
       return toast('Дозволені лише команди читання');
     }
     if (app.mode !== 'on') {

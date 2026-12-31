@@ -23,7 +23,7 @@ test('після першого відкриття працює без інте�
   await expect(page.locator('#carImg')).toHaveJSProperty('complete', true);
   expect(await page.locator('#carImg').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
   await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => document.fonts.check('16px "Inter Variable"', 'Їжак'))).toBe(true);
+  expect(await page.evaluate(() => document.fonts.check('16px "Sofia Sans Variable"', 'Їжак'))).toBe(true);
   expect(foreign).toEqual([]);
   await context.close();
 });

@@ -42,7 +42,7 @@ test('поїздка зберігає всі датчики, пальне й і�
   await closeSheet(page);
 
   await tab(page, 'Авто');
-  await page.locator('#homeTiles [data-s="cool"]').click();
+  await page.locator('#t-car [data-s="cool"]').click();
   await expect(page.locator('#xD canvas')).toBeVisible();
   await expect(page.locator('#xN')).toContainText('Найменше 60, найбільше 91');
 });

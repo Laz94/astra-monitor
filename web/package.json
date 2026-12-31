@@ -20,7 +20,8 @@
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^6.0.2",
+    "@fontsource-variable/sofia-sans": "^6.0.1",
+    "@fontsource-variable/sofia-sans-semi-condensed": "^6.0.1",
     "@tesseract.js-data/pol": "^1.0.0",
     "qrcode-generator": "^2.0.4",
     "tesseract.js": "^7.0.0",

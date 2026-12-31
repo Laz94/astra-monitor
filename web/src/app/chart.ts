@@ -15,7 +15,7 @@ interface ChartHost extends HTMLElement {
   chart?: uPlot;
 }
 
-const AXIS = { stroke: '#8b95a7', font: '12px "Inter Variable", sans-serif' };
+const AXIS = { stroke: '#94989e', font: '13px "Sofia Sans Variable", sans-serif' };
 const GRID = { stroke: 'rgba(255,255,255,.06)', width: 1 };
 const number = (v: number) =>
   v.toLocaleString('uk-UA', { maximumFractionDigits: Math.abs(v) < 10 ? 1 : 0 }).replace(/\s/g, ' ');
@@ -55,10 +55,10 @@ function tooltip(unit: string): uPlot.Plugin {
 }
 
 function create(host: HTMLElement, data: uPlot.AlignedData, o: ChartOptions): uPlot {
-  const color = o.color ?? '#4c9bff';
+  const color = o.color ?? '#eef0ee';
   const fill = (u: uPlot) => {
     const g = u.ctx.createLinearGradient(0, u.bbox.top, 0, u.bbox.top + u.bbox.height);
-    g.addColorStop(0, color + '59');
+    g.addColorStop(0, color + '2e');
     g.addColorStop(1, color + '00');
     return g;
   };

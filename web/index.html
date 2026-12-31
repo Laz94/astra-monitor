@@ -15,7 +15,7 @@
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Astra" />
-    <meta name="theme-color" content="#07090d" />
+    <meta name="theme-color" content="#0a0b0c" />
     <link rel="icon" href="./icon-192.png" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
   </head>
@@ -42,6 +42,7 @@
           <h1 id="vT">—</h1>
           <p class="mut" id="vS"></p>
         </div>
+        <div id="dials"></div>
         <button id="conBtn" class="pri">
           <span
             ><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10-5 4V3l5 4L7 17" /></svg></span
@@ -63,8 +64,8 @@
 
       <section id="t-dpf" hidden>
         <div id="gW">
-          <svg viewBox="0 0 300 262" id="gg" aria-hidden="true"></svg>
-          <div>
+          <div id="gg"></div>
+          <div class="mid">
             <span class="mut sm">Сажа</span><span class="num" id="dSoot">—</span
             ><span class="sm" id="dJ"></span>
           </div>
@@ -171,6 +172,13 @@
         <div class="grp noview" id="ready">
           <p class="mut" style="padding: 8px 0">З'явиться після зчитування.</p>
         </div>
+        <div id="ecu" hidden>
+          <h2>Тести блока двигуна</h2>
+          <div class="grp" id="ecuT"></div>
+          <p class="mut sm" id="ecuS"></p>
+          <h2>Дані блока</h2>
+          <div class="grp" id="ecuI"></div>
+        </div>
         <h2 class="noview">Інші блоки</h2>
         <div class="panel noview">
           <p style="margin-top: 0">Гальма, кермо, фари й кузов: номер, прошивка й помилки.</p>
@@ -234,7 +242,9 @@
           <button class="btn w" id="addP">Додати датчик за кодом</button>
           <h2>Термінал</h2>
           <div class="panel">
-            <p class="mut sm" style="margin-top: 0">Лише команди читання: AT, 01, 02, 03, 07, 09, 0A, 22.</p>
+            <p class="mut sm" style="margin-top: 0">
+              Лише команди читання: AT, 01, 02, 03, 06, 07, 09, 0A, 22.
+            </p>
             <div class="row">
               <input
                 id="cmd"
@@ -298,7 +308,6 @@
         </div>
       </section>
     </main>
-    <div id="fd"></div>
     <nav><div id="nav"></div></nav>
     <div id="sh" hidden><div role="dialog" aria-modal="true" id="shB"></div></div>
     <div id="toast" role="status" hidden></div>

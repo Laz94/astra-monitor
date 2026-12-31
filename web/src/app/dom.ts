@@ -76,10 +76,10 @@ export const setText = (i, t) => {
 
 export const statusColor = (c) =>
   ({
-    ok: '#3ddc97',
-    warn: '#ffc24b',
-    bad: '#ff5f57',
-  })[c] || '#4c9bff';
+    ok: '#7fd1a0',
+    warn: '#f2b33d',
+    bad: '#ff6a5c',
+  })[c] || '#c9cdd1';
 
 export function morph(a, b) {
   const x = [...a.childNodes];
