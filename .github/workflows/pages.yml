@@ -1,8 +1,9 @@
 name: Сайт
 on:
-  push: { branches: [main], paths: ['web/**', '.github/workflows/pages.yml'] }
+  # на кожну зміну, навіть у документації: див. крок «Дочекатись стандартної публікації»
+  push: { branches: [main] }
   workflow_dispatch:
-permissions: { contents: read, pages: write, id-token: write, actions: write }
+permissions: { contents: read, pages: write, id-token: write, actions: read }
 concurrency: { group: pages-build, cancel-in-progress: true }
 
 jobs:
@@ -11,17 +12,6 @@ jobs:
     timeout-minutes: 10
     environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
     steps:
-      # Поки в налаштуваннях Pages стоїть «Deploy from a branch», GitHub сам публікує корінь репозиторію,
-      # де сторінки вже немає. Скасовуємо таку публікацію. Після перемикання на «GitHub Actions» крок зайвий.
-      - name: Скасувати стандартну публікацію
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          (for _ in $(seq 1 25); do
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=dynamic" \
-              --jq '.workflow_runs[] | select(.status != "completed") | .id' |
-              while read -r id; do gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel" || true; done
-            sleep 3
-          done) > /tmp/cancel.log 2>&1 &
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
@@ -29,7 +19,17 @@ jobs:
         working-directory: web
       - uses: actions/upload-pages-artifact@v3
         with: { path: web/dist }
+      # Поки в налаштуваннях Pages стоїть «Deploy from a branch», GitHub на кожен push сам публікує корінь
+      # репозиторію, де сторінки немає. Чекаємо на неї, щоб наша версія лягла останньою.
+      # Після перемикання джерела на «GitHub Actions» крок нічого не чекатиме, його можна прибрати.
+      - name: Дочекатись стандартної публікації
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          for _ in $(seq 1 40); do
+            left=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA" \
+              --jq '[.workflow_runs[] | select(.event == "dynamic" and .status != "completed")] | length')
+            [ "$left" = 0 ] && break
+            sleep 5
+          done
       - id: deploy
         uses: actions/deploy-pages@v4
-      - run: cat /tmp/cancel.log || true
-        if: always()
