@@ -28,13 +28,32 @@ echo '— Тести на пристрої'
 grep -q '^OK (' /tmp/tests.txt || { "$adb" logcat -d | grep -E 'Astra|chromium|AndroidRuntime' | tail -60; exit 1; }
 "$adb" uninstall pl.laz94.astra.debug >/dev/null
 
-echo '— Підписаний застосунок'
 app=pl.laz94.astra
-"$adb" install -g "$(find in -name astra-monitor.apk)"
+"$adb" root >/dev/null
+sleep 3
+"$adb" wait-for-device
+# Ключ обміну сторінка створює один раз і тримає у своєму сховищі. Якщо після оновлення
+# він той самий, то й решта даних людини на місці.
+sync_key() { "$adb" shell cat /data/data/$app/shared_prefs/astra.xml 2>/dev/null | grep -oE 'name="key">[0-9a-f]{32}' || true; }
+
+echo '— Оновлення з попередньої версії'
+curl -sfL -o previous.apk "https://github.com/$GITHUB_REPOSITORY/raw/apk/astra-monitor.apk"
+"$adb" install -g previous.apk
+"$adb" shell am start -W -n $app/.Main
+before=''
+for _ in $(seq 1 30); do before=$(sync_key); [ -n "$before" ] && break; sleep 2; done
+[ -n "$before" ] || { echo 'Попередня версія не створила даних'; exit 1; }
+"$adb" shell input keyevent HOME
+sleep 3
+
+echo '— Підписаний застосунок'
+"$adb" install -r -g "$(find in -name astra-monitor.apk)"
 "$adb" logcat -c
 "$adb" shell am start -W -n $app/.Main
 sleep 12
 "$adb" exec-out screencap -p >screens/android.png
+[ "$(sync_key)" = "$before" ] || { echo 'Після оновлення дані зникли'; exit 1; }
+echo '✓ Дані пережили оновлення'
 "$adb" shell dumpsys activity services $app | grep -q 'isForeground=true' || { echo 'Фонова служба не працює'; exit 1; }
 "$adb" shell input keyevent HOME
 sleep 3
