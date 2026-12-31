@@ -7,6 +7,7 @@ import { dateTime, escapeHtml } from '../core/format';
 import { mergeByTime } from '../core/merge';
 import { SENSORS, decodeRaw } from '../core/sensors';
 import { faultCard } from './faults';
+import { readRows, receiveRows, recordedSummary } from './recorder';
 import { drawTrips } from './trips';
 import { absorbGarage } from '../garage/model';
 import { updateOdometer } from '../garage/stats';
@@ -14,6 +15,9 @@ import { drawStatus } from '../obd/status';
 import { drawSync } from '../sync/sync';
 
 export function absorb(b: any, k = 1) {
+  if (b.z) {
+    return void receiveRows(b.z);
+  }
   if (b.g) {
     absorbGarage(b.g, b.by);
     return drawSync();
@@ -117,6 +121,7 @@ export function readBackground() {
     store.set('lastDist', +od);
   }
   absorb(b, cfg.scale);
+  readRows();
   const L = b.last;
   app.backgroundNote = L
     ? `Останній запис у фоні: ${dateTime(L.t)}. Поїздок: ${(b.trips || []).length}, помилки: ${b.dtc ? b.dtc.c.length || 'немає' : 'ще не перевірялись'}.`
@@ -133,7 +138,7 @@ export function exportBackground() {
         const x = JSON.parse(l);
         return {
           t: x.t,
-          v: decodeRaw(x.d),
+          v: x.v ?? decodeRaw(x.d),
         };
       } catch {}
     })
@@ -167,7 +172,7 @@ export function drawNative() {
   }
   const L = JSON.parse(native.log());
   $('nat').innerHTML =
-    `<p class="mut sm">${cfg.auto ? 'Застосунок сам знаходить авто у фоні, записує всі датчики й поїздки та попереджає про регенерацію, перегрів, зарядку і помилки.' : 'Фонова робота й сповіщення вимкнені.'}</p>${native.bg ? `<p class="sm">${app.backgroundNote}</p><button class="btn w" id="nC">Забрати фоновий журнал (CSV)</button>` : '<p class="warn sm">Ця версія ще не записує дані у фоні. Онови застосунок.</p><a class="btn pri w" style="color:#fff" href="https://github.com/Laz94/astra-monitor/raw/apk/astra-monitor.apk">Завантажити оновлення (APK)</a>'}${native.free() ? '<p class="ok sm">Робота у фоні дозволена.</p>' : '<button class="btn pri w" id="nF">Дозволити роботу у фоні</button>'}<div class="btns"><button class="btn" id="nT">Тест сповіщення</button><button class="btn" id="nS">Дозволи телефона</button></div><p class="mut sm">На Xiaomi обов'язково: «Дозволи телефона» → увімкни «Автозапуск», а контроль батареї постав «Без обмежень».</p>${
+    `<p class="mut sm">${cfg.auto ? 'Застосунок сам знаходить авто у фоні, записує всі датчики й поїздки та попереджає про регенерацію, перегрів, зарядку і помилки.' : 'Фонова робота й сповіщення вимкнені.'}</p>${native.bg ? `<p class="sm">${app.backgroundNote}</p><p class="sm">${recordedSummary()}</p><button class="btn w" id="nC">Забрати фоновий журнал (CSV)</button>` : '<p class="warn sm">Ця версія ще не записує дані у фоні. Онови застосунок.</p><a class="btn pri w" style="color:#fff" href="https://github.com/Laz94/astra-monitor/raw/apk/astra-monitor.apk">Завантажити оновлення (APK)</a>'}${native.free() ? '<p class="ok sm">Робота у фоні дозволена.</p>' : '<button class="btn pri w" id="nF">Дозволити роботу у фоні</button>'}<div class="btns"><button class="btn" id="nT">Тест сповіщення</button><button class="btn" id="nS">Дозволи телефона</button></div><p class="mut sm">На Xiaomi обов'язково: «Дозволи телефона» → увімкни «Автозапуск», а контроль батареї постав «Без обмежень».</p>${
       L.length
         ? '<h2 style="font-size:17px">Останні події</h2>' +
           L.slice(0, 10)
@@ -187,11 +192,13 @@ export function drawNative() {
   $('nS').onclick = () => native.settings();
 }
 
+/** Усі відомі коди, перевірені першими. Код, на який блок мовчить, служба сама відкладає. */
+export const fullPlan = (): string[] =>
+  [...new Set([...store.get('plan', []), ...SENSORS.flatMap((s) => s.c)])].filter((c) => c !== 'ATRV');
+
 export function initBackground() {
   if (native && native.plan) {
-    const p =
-      store.get('plan', null) || [...new Set(SENSORS.flatMap((s) => s.c))].filter((c) => c !== 'ATRV');
-    native.plan(JSON.stringify(p));
+    native.plan(JSON.stringify(fullPlan()));
   }
   drawNative();
   document.addEventListener('visibilitychange', () => {

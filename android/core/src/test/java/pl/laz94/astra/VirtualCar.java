@@ -8,9 +8,16 @@ import java.util.concurrent.LinkedBlockingQueue;
 final class VirtualCar {
 
   volatile double rpm = 2000;
-  volatile int speed = 100, soot = 90, sinceBurn = 210, coolant = 90, millivolts = 14200;
-  volatile boolean burning, unplugged, asleep;
-  volatile String stored = "4300", waiting = "4700";
+  volatile int speed = 100,
+    soot = 90,
+    sinceBurn = 210,
+    coolant = 90,
+    millivolts = 14200;
+  /** Витрата з блока, л/год. -1: блок її не дає */
+  volatile double fuelRate = -1;
+  volatile boolean hasAirMeter, burning, unplugged, asleep;
+  volatile String stored = "4300",
+    waiting = "4700";
   final Set<String> commands = Collections.synchronizedSet(new TreeSet<>());
 
   private final LinkedBlockingQueue<Integer> wire = new LinkedBlockingQueue<>();
@@ -61,6 +68,12 @@ final class VirtualCar {
         return String.format("410D%02X", speed);
       case "0105":
         return String.format("4105%02X", coolant + 40);
+      case "015E":
+        return fuelRate < 0 ? null : String.format("415E%04X", (int) (fuelRate * 20));
+      case "0110":
+        return hasAirMeter ? "41100FA0" : null; // 40 г/с
+      case "0124":
+        return hasAirMeter ? "4124C0000000" : null; // лямбда 1,5
       case "010F":
         return "410F30";
       case "0142":

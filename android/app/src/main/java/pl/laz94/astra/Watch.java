@@ -83,7 +83,11 @@ public class Watch extends Service implements EngineMonitor.Out {
     int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
     if (h < 9 || h > 20) return;
     Set<String> sent = new HashSet<>(Link.prefs(this).getStringSet("sent", new HashSet<>()));
-    List<String> l = Reminders.due(Link.prefs(this).getString("remind", "[]"), sent, System.currentTimeMillis());
+    List<String> l = Reminders.due(
+      Link.prefs(this).getString("remind", "[]"),
+      sent,
+      System.currentTimeMillis()
+    );
     if (l.isEmpty()) return;
     Link.prefs(this).edit().putStringSet("sent", sent).apply();
     event(
@@ -335,7 +339,7 @@ public class Watch extends Service implements EngineMonitor.Out {
   }
 
   @Override
-  public void trip(long t, long end, double sec, double km, int max) {
+  public void trip(long t, long end, double sec, double km, int max, double liters) {
     Store.add(
       this,
       "trips",
@@ -344,9 +348,9 @@ public class Watch extends Service implements EngineMonitor.Out {
           .put("e", end)
           .put("s", Math.round(sec))
           .put("km", Math.round(km * 100) / 100.0)
-          .put("l", 0)
+          .put("l", Math.max(0, Math.round(liters * 100) / 100.0))
           .put("max", max)
-          .put("fu", false)
+          .put("fu", liters >= 0)
       ),
       100
     );

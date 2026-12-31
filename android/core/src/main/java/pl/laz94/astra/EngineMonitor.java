@@ -20,7 +20,8 @@ public class EngineMonitor extends ElmClient {
     void row(long t, Map<String, String> raw);
     void snap(long t, int soot);
     void burn(long t, int km);
-    void trip(long t, long end, double sec, double km, int max);
+    /** @param liters витрачене пальне або -1, якщо авто не дає його порахувати */
+    void trip(long t, long end, double sec, double km, int max, double liters);
     void faults(long t, List<String> stored, List<String> waiting);
   }
 
@@ -32,7 +33,7 @@ public class EngineMonitor extends ElmClient {
   public long pause = 5000,
     offAfter = 60000,
     step = 350,
-    rowEvery = 60000,
+    rowEvery = 30000,
     snapEvery = 600000;
 
   public EngineMonitor(InputStream in, OutputStream os, Out out) {
@@ -51,7 +52,9 @@ public class EngineMonitor extends ElmClient {
     snapAt = 0;
   double tS = 0,
     tKm = 0,
-    vPrev = 0;
+    vPrev = 0,
+    tFuel = 0,
+    tFuelS = 0;
   int tMax = 0,
     lastSoot = -1;
   boolean fresh = false;
@@ -83,7 +86,7 @@ public class EngineMonitor extends ElmClient {
   void loadTrip(long wall) {
     tT = wall;
     tEnd = wall;
-    tS = tKm = 0;
+    tS = tKm = tFuel = tFuelS = 0;
     tMax = 0;
     vAt = 0;
     String o = out.get("trip");
@@ -96,14 +99,46 @@ public class EngineMonitor extends ElmClient {
         tS = Double.parseDouble(x[2]);
         tKm = Double.parseDouble(x[3]);
         tMax = Integer.parseInt(x[4]);
+        if (x.length > 6) {
+          tFuel = Double.parseDouble(x[5]);
+          tFuelS = Double.parseDouble(x[6]);
+        }
       }
     } catch (RuntimeException ignored) {}
   }
 
   void saveTrip() {
     if (tT == 0) return;
-    out.put("trip", tT + ";" + tEnd + ";" + tS + ";" + tKm + ";" + tMax);
-    if (tKm > .2) out.trip(tT, tEnd, tS, tKm, tMax);
+    out.put("trip", tT + ";" + tEnd + ";" + tS + ";" + tKm + ";" + tMax + ";" + tFuel + ";" + tFuelS);
+    // якщо витрата була відома лише частину дороги, чесніше не показувати нічого
+    if (tKm > .2) out.trip(tT, tEnd, tS, tKm, tMax, tFuelS > tS * .9 ? tFuel : -1);
+  }
+
+  /**
+   * Витрата пального, л/год. Беремо готову з блока, інакше рахуємо з маси повітря й лямбди.
+   *
+   * @return -1, якщо авто не дає ні того, ні іншого
+   */
+  double fuelRate() throws IOException {
+    int[] b = alive("015E");
+    if (b != null && b.length > 1) return w(b, 0) / 20.0;
+    int[] air = alive("0110");
+    if (air == null || air.length < 2) return -1;
+    int[] mix = alive("0134");
+    if (mix == null) mix = alive("0124");
+    if (mix == null || mix.length < 2) return -1;
+    double lambda = (w(mix, 0) * 2) / 65536.0;
+    if (lambda < .5) return -1;
+    if (lambda > 1.98) return 0; // накат: пальне не подається
+    return ((w(air, 0) / 100.0) * 3600) / (lambda * AIR_TO_FUEL * DIESEL_GRAMS);
+  }
+
+  private static final double AIR_TO_FUEL = 14.5,
+    DIESEL_GRAMS = 835;
+
+  /** Читає код, доки блок на нього відповідає. */
+  private int[] alive(String c) throws IOException {
+    return dead.getOrDefault(c, 0) >= 3 ? null : read(c);
   }
 
   void flush(long wall) {
@@ -313,6 +348,11 @@ public class EngineMonitor extends ElmClient {
         vPrev = sp[0];
         tMax = Math.max(tMax, sp[0]);
         vAt = now;
+        double rate = fuelRate();
+        if (rate >= 0) {
+          tFuel += (rate * h) / 3600;
+          tFuelS += h;
+        }
       }
       tEnd = wall;
       if (now - rowAt >= rowEvery) {

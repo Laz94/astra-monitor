@@ -9,6 +9,10 @@ interface AstraNative {
   log(): string;
   bg(): string;
   bgLog(): string;
+  /** Рядки фонового журналу, новіші за час у мс */
+  bgSince?(time: string): string;
+  /** Додає в журнал показники, зчитані відкритою програмою */
+  row?(json: string): void;
   bgClear(): void;
   plan(pids: string): void;
   setDist(km: number): void;

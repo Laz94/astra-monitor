@@ -8,20 +8,22 @@ final class Phone implements EngineMonitor.Out {
   static final class Trip {
 
     final long start;
-    final double seconds, km;
+    final double seconds, km, liters;
     final int max;
 
-    Trip(long start, double seconds, double km, int max) {
+    Trip(long start, double seconds, double km, int max, double liters) {
       this.start = start;
       this.seconds = seconds;
       this.km = km;
       this.max = max;
+      this.liters = liters;
     }
   }
 
   final Map<String, String> memory = new HashMap<>();
   final List<String> events = Collections.synchronizedList(new ArrayList<>());
-  final List<Integer> burns = new ArrayList<>(), soot = new ArrayList<>();
+  final List<Integer> burns = new ArrayList<>(),
+    soot = new ArrayList<>();
   final Map<Long, Trip> trips = new LinkedHashMap<>();
   final List<Map<String, String>> rows = new ArrayList<>();
   final List<List<String>> faults = new ArrayList<>();
@@ -76,8 +78,8 @@ final class Phone implements EngineMonitor.Out {
   }
 
   @Override
-  public void trip(long t, long end, double sec, double km, int max) {
-    trips.put(t, new Trip(t, sec, km, max));
+  public void trip(long t, long end, double sec, double km, int max, double liters) {
+    trips.put(t, new Trip(t, sec, km, max, liters));
   }
 
   @Override

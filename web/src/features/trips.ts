@@ -1,8 +1,10 @@
 import { $, toast } from '../app/dom';
 import { icon } from '../app/icons';
 import { app, newTrip, store, value } from '../app/state';
-import { dateTime } from '../core/format';
+import { dateTime, toNumber } from '../core/format';
+import type { Trip } from '../core/types';
 import { sensorById } from '../core/sensors';
+import { openTrip } from './recorder';
 
 export function tick() {
   const n = Date.now();
@@ -58,18 +60,30 @@ export const tripFields = (t) => [
   ['Витрата', t.fu && t.km > 0.5 ? ((t.l / t.km) * 100).toFixed(1).replace('.', ',') : '—', 'л/100 км'],
 ];
 
+/** За літрами поїздки, а якщо їх немає — за середньою витратою. */
+const tripCost = (t: Trip): number => {
+  const price = toNumber(app.garage.fuelPrices.orlen?.price);
+  return t.fu && price ? t.l * price : t.km * app.costPerKm;
+};
+
+const costText = (t: Trip): string => {
+  const cost = tripCost(t);
+  if (!cost || t.km < 1) return '';
+  return `<small>≈ ${cost.toFixed(cost < 10 ? 1 : 0).replace('.', ',')} zł</small>`;
+};
+
 export function drawTrips() {
   const L = app.trips.slice(0, app.showAllTrips ? 100 : 8);
   const wk = app.trips.filter((t) => t.t > Date.now() - 604800000);
   const k = wk.reduce((a, t) => a + t.km, 0);
-  const c = k * app.costPerKm;
+  const c = wk.reduce((a, t) => a + tripCost(t), 0);
   $('week').innerHTML = app.trips.length
-    ? `<div class="tiles" style="margin-bottom:12px"><div class="tile"><small>${icon('road')}<span>За 7 днів</span></small><span class="num">${Math.round(k)}<i>км</i></span></div><div class="tile"><small>${icon('fuel')}<span>Пальне за 7 днів</span></small><span class="num">${app.costPerKm ? '≈ ' + Math.round(c) : '—'}<i>zł</i></span></div></div>`
+    ? `<div class="tiles" style="margin-bottom:12px"><div class="tile"><small>${icon('road')}<span>За 7 днів</span></small><span class="num">${Math.round(k)}<i>км</i></span></div><div class="tile"><small>${icon('fuel')}<span>Пальне за 7 днів</span></small><span class="num">${c ? '≈ ' + Math.round(c) : '—'}<i>zł</i></span></div></div>`
     : '';
   $('trips').innerHTML =
     L.map(
       (t) =>
-        `<div class="li"><span>${dateTime(t.t)}<small>${Math.round(t.s / 60)} хв, у середньому ${t.s ? Math.round((t.km / t.s) * 3600) : 0}, <span class="nw">макс. ${Math.round(t.max)} км/год</span></small></span><span style="text-align:right;flex:none"><span class="num">${t.km.toFixed(1).replace('.', ',')}<i>км</i></span>${app.costPerKm && t.km >= 1 ? `<small>≈ ${(t.km * app.costPerKm).toFixed(t.km * app.costPerKm < 10 ? 1 : 0).replace('.', ',')} zł</small>` : ''}</span></div>`,
+        `<button class="li" data-trip="${t.t}"><span>${dateTime(t.t)}<small>${Math.round(t.s / 60)} хв, ${t.fu && t.km > 0.5 ? `≈ ${((t.l / t.km) * 100).toFixed(1).replace('.', ',')} л/100 км` : `у середньому ${t.s ? Math.round((t.km / t.s) * 3600) : 0}`}, <span class="nw">макс. ${Math.round(t.max)} км/год</span></small></span><span style="text-align:right;flex:none"><span class="num">${t.km.toFixed(1).replace('.', ',')}<i>км</i></span>${costText(t)}</span></button>`,
     ).join('') +
       (app.trips.length > 8
         ? `<button class="lk" id="tM" style="width:100%;padding:14px 0;text-align:center">${app.showAllTrips ? 'Згорнути' : 'Показати всі (' + app.trips.length + ')'}</button>`
@@ -119,6 +133,10 @@ export function measureAcceleration() {
 }
 
 export function initTrips() {
+  $('trips').addEventListener('click', (e: Event) => {
+    const id = (e.target as HTMLElement).closest<HTMLElement>('[data-trip]')?.dataset.trip;
+    if (id) openTrip(+id);
+  });
   $('acB').onclick = () => {
     if (app.mode === 'off') {
       return toast('Спершу підключись');

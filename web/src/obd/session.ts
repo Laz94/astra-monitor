@@ -1,3 +1,5 @@
+import { fullPlan } from '../features/background';
+import { hasGarage, updateGarage } from '../garage/model';
 import { $, closeSheet, openSheet, sleep, toast } from '../app/dom';
 import { browser, hasSerial, native } from '../app/platform';
 import { render } from '../app/render';
@@ -164,6 +166,10 @@ export async function openSession(kind: string, quiet: boolean) {
       const vb = await askPid('0902', 4000).catch(() => null);
       if (vb) {
         app.adapter.vin = String.fromCharCode(...vb.filter((x) => x > 31)).slice(-17);
+        const vin = app.adapter.vin;
+        if (/^[A-HJ-NPR-Z0-9]{17}$/.test(vin) && hasGarage() && !app.garage.car.vin) {
+          updateGarage((g) => (g.car = { ...g.car, vin }));
+        }
       }
     });
     app.values = {};
@@ -184,7 +190,7 @@ export async function openSession(kind: string, quiet: boolean) {
     if (native && native.plan) {
       const p = [...new Set(Object.values(app.chosenPids))].filter((c) => c !== 'ATRV');
       store.set('plan', p);
-      native.plan(JSON.stringify(p));
+      native.plan(JSON.stringify(fullPlan()));
     }
     toast('Підключено. Датчиків: ' + Object.keys(app.chosenPids).length);
   } catch (e) {
