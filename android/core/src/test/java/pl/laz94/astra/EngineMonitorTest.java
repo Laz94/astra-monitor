@@ -50,9 +50,40 @@ public class EngineMonitorTest {
     assertEquals(1, phone.trips.size());
     Phone.Trip trip = phone.trips.values().iterator().next();
     assertEquals(250, trip.max);
-    assertEquals(trip.seconds * 250 / 3600, trip.km, trip.km * 0.1);
+    assertEquals((trip.seconds * 250) / 3600, trip.km, trip.km * 0.1);
     assertFalse(phone.rows.isEmpty());
     assertEquals("5A", phone.rows.get(0).get("22336A"));
+  }
+
+  private Phone.Trip onlyTrip() {
+    assertEquals(1, phone.trips.size());
+    return phone.trips.values().iterator().next();
+  }
+
+  @Test(timeout = 20000)
+  public void countsFuelReportedByEngine() throws IOException {
+    car.speed = 250;
+    car.fuelRate = 6;
+    drive(() -> {}, () -> {}, this::engineOff);
+    Phone.Trip trip = onlyTrip();
+    assertEquals((trip.seconds * 6) / 3600, trip.liters, trip.liters * 0.1);
+  }
+
+  @Test(timeout = 20000)
+  public void estimatesFuelFromAirAndLambda() throws IOException {
+    car.speed = 250;
+    car.hasAirMeter = true;
+    drive(() -> {}, () -> {}, this::engineOff);
+    Phone.Trip trip = onlyTrip();
+    double litersPerHour = (40 * 3600) / (1.5 * 14.5 * 835);
+    assertEquals((trip.seconds * litersPerHour) / 3600, trip.liters, trip.liters * 0.15);
+  }
+
+  @Test(timeout = 20000)
+  public void doesNotInventFuel() throws IOException {
+    car.speed = 250;
+    drive(() -> {}, () -> {}, this::engineOff);
+    assertEquals(-1, onlyTrip().liters, 0);
   }
 
   @Test(timeout = 20000)
@@ -100,7 +131,13 @@ public class EngineMonitorTest {
   @Test(timeout = 20000)
   public void warnsAboutOverheatingOnce() throws IOException {
     drive(() -> car.coolant = 112, () -> {}, this::engineOff);
-    assertEquals(1, phone.events.stream().filter(e -> e.startsWith("Перегрів")).count());
+    assertEquals(
+      1,
+      phone.events
+        .stream()
+        .filter(e -> e.startsWith("Перегрів"))
+        .count()
+    );
   }
 
   @Test(timeout = 20000)
@@ -112,7 +149,13 @@ public class EngineMonitorTest {
     drive(() -> {}, this::engineOff);
     assertEquals(List.of("P0401"), phone.faults.get(0));
     assertEquals(List.of("P2463"), phone.faults.get(1));
-    assertEquals(1, phone.events.stream().filter(e -> e.startsWith("Помилка двигуна")).count());
+    assertEquals(
+      1,
+      phone.events
+        .stream()
+        .filter(e -> e.startsWith("Помилка двигуна"))
+        .count()
+    );
   }
 
   @Test(timeout = 20000)
@@ -126,10 +169,7 @@ public class EngineMonitorTest {
   public void doesNotWakeSleepingCar() throws IOException {
     car.asleep = true;
     assertEquals(EngineMonitor.ASLEEP, monitor().run());
-    assertTrue(
-      "авто, що спить, лише слухаємо",
-      car.commands.stream().allMatch(c -> c.startsWith("AT"))
-    );
+    assertTrue("авто, що спить, лише слухаємо", car.commands.stream().allMatch(c -> c.startsWith("AT")));
     assertTrue(phone.events.isEmpty());
   }
 }

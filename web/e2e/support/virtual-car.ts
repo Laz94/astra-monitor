@@ -9,6 +9,8 @@ export interface CarOptions {
   faults?: string;
   /** Фоновий запис оболонки */
   background?: unknown;
+  /** Рядки фонового журналу */
+  log?: { t: number; d: Record<string, string> }[];
   /** Чи спарений адаптер */
   paired?: boolean;
 }
@@ -36,6 +38,7 @@ export function installCar({
   data,
   faults,
   background,
+  log = [],
   paired = true,
 }: CarOptions & { data: Record<string, string> }) {
   const sent: string[] = [];
@@ -100,7 +103,13 @@ export function installCar({
     setAuto: () => {},
     log: () => '[]',
     bg: () => JSON.stringify(background ?? {}),
-    bgLog: () => '',
+    bgLog: () => log.map((r) => JSON.stringify(r)).join('\n'),
+    bgSince: (time) =>
+      log
+        .filter((r) => r.t > +time)
+        .map((r) => JSON.stringify(r))
+        .join('\n'),
+    row: (json) => void log.push(JSON.parse(json)),
     bgClear: () => {},
     plan: () => {},
     setDist: (km) => localStorage.setItem('native_dist', String(km)),

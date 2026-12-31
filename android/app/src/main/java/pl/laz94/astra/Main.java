@@ -22,7 +22,6 @@ public class Main extends Activity {
   private volatile BluetoothSocket sock;
   private final ExecutorService tx = Executors.newSingleThreadExecutor();
 
-
   @Override
   protected void onCreate(Bundle b) {
     super.onCreate(b);
@@ -273,6 +272,26 @@ public class Main extends Activity {
       return Store.log(Main.this);
     }
 
+    /** Рядки фонового журналу, новіші за час у мс. */
+    @JavascriptInterface
+    public String bgSince(String time) {
+      try {
+        return Store.since(Main.this, Long.parseLong(time));
+      } catch (NumberFormatException e) {
+        return "";
+      }
+    }
+
+    /** Показники, зчитані відкритою програмою, поки служба віддала їй адаптер. */
+    @JavascriptInterface
+    public void row(String json) {
+      try {
+        Store.row(Main.this, new JSONObject(json));
+      } catch (JSONException e) {
+        android.util.Log.w("Astra", "row", e);
+      }
+    }
+
     @JavascriptInterface
     public void bgClear() {
       Store.clear(Main.this);
@@ -323,7 +342,10 @@ public class Main extends Activity {
         if (Build.VERSION.SDK_INT >= 29) {
           ContentValues v = new ContentValues();
           v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
-          v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, name.endsWith(".csv") ? "text/csv" : "application/octet-stream");
+          v.put(
+            android.provider.MediaStore.MediaColumns.MIME_TYPE,
+            name.endsWith(".csv") ? "text/csv" : "application/octet-stream"
+          );
           v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
           Uri u = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
           if (u == null) return "";

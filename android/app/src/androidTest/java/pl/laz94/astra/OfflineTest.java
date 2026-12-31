@@ -67,6 +67,17 @@ public class OfflineTest {
   }
 
   @Test
+  public void journalReturnsOnlyNewRows() throws Exception {
+    await("document.querySelectorAll('#nav button').length", "5");
+    js("AstraNative.bgClear(); AstraNative.row('{\"t\":1000,\"v\":{\"cool\":60}}'); 0");
+    js("AstraNative.row('{\"t\":2000,\"v\":{\"cool\":90}}'); 0");
+    String count = ".trim().split('\\n').filter(Boolean).map(x => JSON.parse(x).v.cool).join()";
+    assertEquals("\"60,90\"", js("AstraNative.bgSince('0')" + count));
+    assertEquals("\"90\"", js("AstraNative.bgSince('1000')" + count));
+    assertEquals("\"\"", js("AstraNative.bgSince('2000')" + count));
+  }
+
+  @Test
   public void unknownAddressIsNotTakenFromNetwork() throws Exception {
     await("document.querySelectorAll('#nav button').length", "5");
     js("fetch('missing.js').then(r => window.status404 = r.status, () => window.status404 = -1); 0");

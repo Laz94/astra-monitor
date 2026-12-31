@@ -141,6 +141,8 @@ export function openGarage(k: string, id?: string, x1?: string) {
     if (a) {
       $('gFm').date.value = isoDate(new Date(a.t));
       $('gFm').liters.placeholder = 'приблизно ' + a.l;
+      const price = toNumber($('gFm').price.value);
+      if (price) $('gFm').amount.placeholder = 'приблизно ' + Math.round(a.l * price);
     }
     return;
   }

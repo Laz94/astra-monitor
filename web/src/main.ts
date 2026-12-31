@@ -9,6 +9,7 @@ import { initFaults } from './features/faults';
 import { initLogger } from './features/logger';
 import { initLook } from './features/look';
 import { watch } from './features/monitor';
+import { checkFuel, recordLive } from './features/recorder';
 import { initSettings } from './features/settings';
 import { checkUpdate } from './features/update';
 import { drawCustomSensors, initTools } from './features/tools';
@@ -17,7 +18,7 @@ import { drawTrips, initTrips, measureAcceleration, tick } from './features/trip
 import { initForms } from './garage/forms';
 import { initLinks, openLink } from './garage/links';
 import { saveGarage } from './garage/model';
-import { detectRefuel, updateOdometer } from './garage/stats';
+import { updateOdometer } from './garage/stats';
 import { autoConnect, initSession } from './obd/session';
 import { drawStatus, initStatus } from './obd/status';
 import { initTransport } from './obd/transport';
@@ -69,9 +70,9 @@ export function start() {
   navigate(TABS.some((n) => n[0] === st) ? st : 'car');
   setInterval(() => {
     updateOdometer();
-    detectRefuel();
+    checkFuel();
   }, 60000);
-  setTimeout(detectRefuel, 3000);
+  setTimeout(checkFuel, 3000);
   setInterval(() => {
     if (app.mode === 'demo') {
       demo();
@@ -84,6 +85,7 @@ export function start() {
     }
   }, 300);
   setInterval(tick, 1000);
+  setInterval(recordLive, 5000);
   void checkUpdate();
   // просимо браузер не стирати дані, коли бракує місця
   void navigator.storage?.persist?.();

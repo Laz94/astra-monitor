@@ -7,10 +7,10 @@ import java.nio.file.*;
 import java.util.*;
 import org.json.*;
 
-/** Фоновий запис: bg.json (поїздки, сажа, регенерації, помилки, останні показники) і bg.log (усі датчики раз на хвилину). Лише в пам'яті телефона. */
+/** Фоновий запис: bg.json (поїздки, сажа, регенерації, помилки, останні показники) і bg.log (усі датчики двічі на хвилину). Лише в пам'яті телефона. */
 final class Store {
 
-  private static final long MAX = 2000000;
+  private static final long MAX = 6000000;
   private static JSONObject d;
 
   private static File f(Context c, String n) {
@@ -96,6 +96,33 @@ final class Store {
 
   static synchronized String log(Context c) {
     return text(f(c, "bg.old")) + text(f(c, "bg.log"));
+  }
+
+  /** Рядки журналу, новіші за {@code after}. Кожен починається з {@code {"t":час,}. */
+  static synchronized String since(Context c, long after) {
+    StringBuilder r = new StringBuilder();
+    for (String name : new String[] { "bg.old", "bg.log" }) {
+      File l = f(c, name);
+      if (!l.exists() || l.lastModified() <= after) continue;
+      try (BufferedReader in = Files.newBufferedReader(l.toPath(), StandardCharsets.UTF_8)) {
+        for (String s = in.readLine(); s != null; s = in.readLine()) if (time(s) > after) r.append(s).append(
+          '\n'
+        );
+      } catch (IOException e) {
+        android.util.Log.w("Astra", "since", e);
+      }
+    }
+    return r.toString();
+  }
+
+  private static long time(String row) {
+    int from = row.indexOf("\"t\":") + 4,
+      to = row.indexOf(',', from);
+    try {
+      return from < 4 || to < 0 ? 0 : Long.parseLong(row.substring(from, to).trim());
+    } catch (NumberFormatException e) {
+      return 0;
+    }
   }
 
   static synchronized void clear(Context c) {

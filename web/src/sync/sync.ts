@@ -260,7 +260,7 @@ async function wipeServers(): Promise<boolean> {
   const targets = readySockets();
   if (!targets.length) return false;
   for (const branch of ['', 'g']) seenTopics.add(app.topic + deviceId() + branch);
-  seenTopics.add(app.topic + 'bg');
+  for (const branch of ['bg', 'bgr']) seenTopics.add(app.topic + branch);
   for (const topic of seenTopics) {
     targets.forEach((s) => s.ws!.send(publishPacket(topic, new Uint8Array(0))));
   }

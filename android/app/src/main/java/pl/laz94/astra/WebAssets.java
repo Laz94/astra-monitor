@@ -14,7 +14,9 @@ import java.util.*;
  */
 final class WebAssets {
 
-  private static final String SCHEME = "https", HOST = "laz94.github.io", BASE = "/astra-monitor/";
+  private static final String SCHEME = "https",
+    HOST = "laz94.github.io",
+    BASE = "/astra-monitor/";
   static final String HOME = SCHEME + "://" + HOST + BASE;
   private static final Map<String, String> TYPES = new HashMap<>();
 

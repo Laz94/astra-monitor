@@ -1,3 +1,4 @@
+import { daySeries } from '../features/recorder';
 import { drawTimeChart } from './chart';
 import { DEMO_BURNS, DEMO_SOOT } from './demo';
 import { $, openSheet, patchHtml, setText, statusColor } from './dom';
@@ -44,7 +45,7 @@ export function openSensor(id: string) {
     return;
   }
   openSheet(
-    `<div class="row"><h1>${escapeHtml(s.n)}</h1><button class="btn" data-x>Закрити</button></div><p class="num" id="xV" style="font-size:60px;font-weight:800;margin:12px 0 2px"></p><p id="xJ"></p><div id="xC" class="chart" style="margin:14px 0 6px"></div><p class="mut sm" id="xM"></p><p>${escapeHtml(s.info)}</p>${app.chosenPids[id] ? `<p class="mut sm">Код ${app.chosenPids[id]}${/^(22|1A)/.test(app.chosenPids[id]) ? '. Неофіційний, зі списків власників Opel і GM: звір з OPL Monitor.' : ''}</p>` : ''}<button class="btn w" id="xF"></button>`,
+    `<div class="row"><h1>${escapeHtml(s.n)}</h1><button class="btn" data-x>Закрити</button></div><p class="num" id="xV" style="font-size:60px;font-weight:800;margin:12px 0 2px"></p><p id="xJ"></p><div id="xC" class="chart" style="margin:14px 0 6px"></div><p class="mut sm" id="xM"></p><div id="xH" hidden><h2>За дні</h2><div id="xD" class="chart"></div><p class="mut sm" id="xN"></p></div><p>${escapeHtml(s.info)}</p>${app.chosenPids[id] ? `<p class="mut sm">Код ${app.chosenPids[id]}${/^(22|1A)/.test(app.chosenPids[id]) ? '. Неофіційний, зі списків власників Opel і GM: звір з OPL Monitor.' : ''}</p>` : ''}<button class="btn w" id="xF"></button>`,
   );
   app.openSensorId = id;
   const fb = () => ($('xF').textContent = cfg.fav.includes(id) ? 'Прибрати з обраного' : 'Додати в обране');
@@ -56,6 +57,12 @@ export function openSensor(id: string) {
     render(true);
   };
   drawSensor();
+  const days = daySeries(id);
+  $('xH').hidden = !days.points.length;
+  if (days.points.length) {
+    drawTimeChart($('xD'), days.points, { height: 150, unit: s.u });
+    $('xN').innerHTML = days.note;
+  }
 }
 
 export function drawSensor() {
