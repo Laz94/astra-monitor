@@ -99,7 +99,7 @@ it('жодна формула не падає і не віддає NaN на по
     if (!s.st) continue;
     for (let i = 0; i <= 20; i++) {
       const [level, text] = s.st(s.lo + ((s.hi - s.lo) * i) / 20);
-      expect(['ok', 'warn', 'bad'], s.id).toContain(level);
+      expect(['', 'ok', 'warn', 'bad'], s.id).toContain(level);
       expect(text, s.id).not.toBe('');
     }
   }

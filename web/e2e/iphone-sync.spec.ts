@@ -87,3 +87,13 @@ test('новий ключ робить старий QR-код марним', asy
   await expect.poll(() => broker.retained.size).toBeGreaterThanOrEqual(2);
   expect([...broker.retained.keys()].some((t) => t.includes(before))).toBe(false);
 });
+
+test('холодний двигун за старими даними не стає заголовком', async ({ android, iphone }) => {
+  const cold = { ...background, last: { t: TRIP.e, d: { '22336A': '40', '0105': '5A' } } };
+  const phone = await android({ background: cold });
+  const key = await phone.evaluate(() => JSON.parse(localStorage.getItem('am_sk')!));
+  const viewer = await iphone(`/#k=${key}`);
+  await closeSheet(viewer);
+  await expect(viewer.locator('#t-car [data-s="cool"] .num')).toHaveText('50°C');
+  await expect(viewer.locator('#vT')).not.toContainText('прогрітий');
+});

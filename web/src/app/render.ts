@@ -110,6 +110,8 @@ const homeDials = (): string =>
 
 const SOOT_DIAL = { ...DIALS[0], marks: [0, 20, 40, 60, 80, 100, 120] };
 
+const lowerFirst = (t: string) => (/^.[A-ZА-ЯІЇЄҐ]/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1));
+
 export function render(force?: boolean) {
   if (app.tab === 'car') {
     const is = SENSORS.map((s) => [s, ...assess(s)] as const)
@@ -163,7 +165,7 @@ export function render(force?: boolean) {
               ? 'Ще: ' +
                 is
                   .slice(1)
-                  .map((x) => x[0].n.toLowerCase() + ', ' + x[2].toLowerCase())
+                  .map((x) => lowerFirst(x[0].n) + ', ' + lowerFirst(x[2]))
                   .join('; ') +
                 '.'
               : is.length

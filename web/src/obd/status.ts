@@ -9,6 +9,8 @@ import { connect, connectionLost } from './session';
 import { knownPorts } from './transport';
 import { reconnect } from '../sync/sync';
 
+const REFRESH = 'M20 11a8 8 0 1 0-2 6.5M20 5v6h-6';
+
 export function drawStatus(dot?: string, title?: string, note?: string) {
   const d = {
     demo: ['', 'Підключити адаптер', 'Зараз демо, цифри вигадані', 'Демо'],
@@ -30,6 +32,7 @@ export function drawStatus(dot?: string, title?: string, note?: string) {
       d[2] = 'Чекаю на перші дані з Android';
     }
   }
+  if (isViewer) $('conI').setAttribute('d', REFRESH);
   document.body.classList.toggle('m-off', app.mode === 'off');
   $('dot').className = dot ?? d[0];
   $('stT').textContent = title ?? d[1];

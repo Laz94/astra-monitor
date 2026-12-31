@@ -16,7 +16,7 @@ async function drawAbout(): Promise<void> {
   const row = (name: string, text: string) =>
     `<div class="li"><span>${name}</span><b class="mut sm">${text}</b></div>`;
   $('about').innerHTML =
-    row('Версія', native?.version?.() ?? __APP_VERSION__) +
+    row('Версія', native?.version ? native.version() : 'від ' + __BUILD_DATE__) +
     row('Без інтернету', await offlineState()) +
     '<button class="li" id="abP"><span>Приватність<small>Де лежать дані й що виходить у мережу</small></span><span class="lk">Відкрити</span></button>' +
     '<a class="li" target="_blank" rel="noopener" href="https://github.com/Laz94/astra-monitor"><span>Код програми<small>Відкритий, на GitHub</small></span><span class="lk">Відкрити</span></a>';
