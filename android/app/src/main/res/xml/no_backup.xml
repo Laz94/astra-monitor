@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Дані авто не йдуть у Google Drive. Копію людина робить сама, під паролем. -->
+<data-extraction-rules>
+  <cloud-backup><exclude domain="root" path="."/></cloud-backup>
+  <device-transfer><include domain="root" path="."/></device-transfer>
+</data-extraction-rules>

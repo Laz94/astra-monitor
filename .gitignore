@@ -1,0 +1,13 @@
+node_modules/
+web/dist/
+web/coverage/
+web/test-results/
+web/playwright-report/
+android/.gradle/
+android/**/build/
+android/local.properties
+*.jks
+*.keystore
+*.astra
+.env
+.DS_Store

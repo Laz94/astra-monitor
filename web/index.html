@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' data: blob: wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884 https://raw.githubusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>Astra Монітор</title>
+    <meta
+      name="description"
+      content="Діагностика авто через ELM327: живі дані, сажовий фільтр, помилки, поїздки, витрати й план обслуговування. Працює без інтернету."
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Astra" />
+    <meta name="theme-color" content="#07090d" />
+    <link rel="icon" href="./icon-192.png" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+  </head>
+  <body>
+    <header id="bar">
+      <h1 id="ttl">Astra J</h1>
+      <span style="display: flex; gap: 8px; align-items: center"
+        ><button id="hlp" aria-label="Інструкція">?</button
+        ><button id="pill"><i id="dot"></i><span id="pT">Демо</span></button></span
+      >
+    </header>
+    <div id="alert" role="status" hidden></div>
+    <main>
+      <section id="t-car">
+        <div id="hero">
+          <div id="cw">
+            <img id="carImg" alt="Сріблястий універсал, вигляд збоку" src="./src/assets/car.webp" /><i
+              id="tint"
+            ></i>
+          </div>
+          <img id="ph" alt="Фото твого авто" hidden />
+        </div>
+        <div id="verdict">
+          <h1 id="vT">—</h1>
+          <p class="mut" id="vS"></p>
+        </div>
+        <button id="conBtn" class="pri">
+          <span
+            ><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10-5 4V3l5 4L7 17" /></svg></span
+          ><span><b id="stT">Підключити адаптер</b><small id="stS">Зараз демо, цифри вигадані</small></span
+          ><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
+        </button>
+        <button class="btn w" id="first" hidden>Перший раз тут? Відкрий інструкцію</button>
+        <div class="qa" id="qa"></div>
+        <div id="upd"></div>
+        <div id="ask"></div>
+        <div class="grp" id="homeG" hidden></div>
+        <div class="row" style="margin: 28px 0 12px">
+          <h2 style="margin: 0">Стан</h2>
+          <button class="lk" data-go="data">Усі дані</button>
+        </div>
+        <div class="tiles" id="homeTiles"></div>
+      </section>
+
+      <section id="t-dpf" hidden>
+        <div id="gW">
+          <svg viewBox="0 0 300 262" id="gg" aria-hidden="true"></svg>
+          <div>
+            <span class="mut sm">Сажа</span><span class="num" id="dSoot">—</span
+            ><span class="sm" id="dJ"></span>
+          </div>
+        </div>
+        <p id="dTxt" class="mut"></p>
+        <div class="panel" id="nxt">
+          <div class="row">
+            <span
+              ><span class="num" id="nK" style="font-size: 24px; font-weight: 700"></span><br /><span
+                class="mut sm"
+                >після випалу</span
+              ></span
+            ><span style="text-align: right"
+              ><span class="num" id="nA" style="font-size: 24px; font-weight: 700"></span><br /><span
+                class="mut sm"
+                >середній інтервал</span
+              ></span
+            >
+          </div>
+          <div class="bar" style="margin-top: 14px"><i id="nB"></i></div>
+        </div>
+        <h2 class="dl">Показники фільтра</h2>
+        <div class="grp" id="dList"></div>
+        <h2>Регенерації</h2>
+        <div class="panel">
+          <div id="regs"></div>
+          <p class="mut sm" id="regN"></p>
+        </div>
+        <h2>Сажа між сеансами</h2>
+        <div class="panel"><div id="sootCh" class="chart"></div></div>
+        <h2>Що робити</h2>
+        <div class="grp">
+          <details>
+            <summary>Почалась регенерація</summary>
+            <p>
+              Не глуши двигун, якщо можеш. Їдь рівно, краще трасою, приблизно 2000 об/хв і вище, 10–20 хвилин.
+              Підвищені холості, гарячий запах і вентилятор після зупинки в цей час нормальні.
+            </p>
+          </details>
+          <details>
+            <summary>Регенерація часто переривається</summary>
+            <p>
+              Пальне, яке впорскується для випалу, може потрапляти в оливу. Слідкуй за рівнем на щупі: якщо
+              він росте, міняй оливу раніше. Раз на тиждень корисно проїхати 20–30 хвилин трасою.
+            </p>
+          </details>
+          <details>
+            <summary>Інтервал між випалами коротшає</summary>
+            <p>
+              Порівнюй тільки схожі умови: місто взимку завжди гірше за трасу. Якщо в однакових умовах
+              інтервал упав удвічі, варто перевірити форсунки, EGR, датчик тиску DPF і термостат.
+            </p>
+          </details>
+          <details>
+            <summary>Звідки беруться ці цифри</summary>
+            <p>
+              Коди DPF не офіційні, їх зібрали власники Opel. Перший раз звір сажу й пробіг з OPL Monitor.
+              Якщо сажа відрізняється у 2,55 раза, перемкни шкалу в «Ще → Налаштування».
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <section id="t-gar" hidden>
+        <div class="seg" id="gSeg">
+          <button data-gt="home">Огляд</button><button data-gt="plan">План ТО</button
+          ><button data-gt="log">Журнал</button><button data-gt="money">Гроші</button>
+        </div>
+        <button class="btn pri w" id="gAdd" data-g="add" style="margin: 0 0 16px">Додати запис</button>
+        <div id="gBody"></div>
+      </section>
+      <section id="t-data" hidden>
+        <div class="seg" id="dSeg">
+          <button data-m="all">Усі</button><button data-m="fav">Обрані</button
+          ><button data-m="gr">Графіки</button>
+        </div>
+        <input id="q" placeholder="Знайти датчик" aria-label="Знайти датчик" />
+        <div id="dBody" style="margin-top: 12px"></div>
+      </section>
+
+      <section id="t-err" hidden>
+        <div id="eH">
+          <div id="eR">
+            <svg class="i" viewBox="0 0 24 24">
+              <path id="eI" d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4" />
+            </svg>
+          </div>
+          <h1 id="eT">Перевірка двигуна</h1>
+          <p class="mut" id="eS" style="max-width: 400px; margin: 8px auto">
+            Збережені помилки, ті що очікують підтвердження, і постійні.
+          </p>
+        </div>
+        <button
+          class="btn pri w noview"
+          id="scan"
+          style="min-height: 54px; border-radius: 18px; font-size: 17px"
+        >
+          Зчитати помилки
+        </button>
+        <div id="errs" style="margin-top: 16px"></div>
+        <button class="btn w" id="clr" hidden>Стерти помилки</button>
+        <button class="btn w" id="rep">Скопіювати звіт для сервісу</button>
+        <h2 class="noview">Готовність до техогляду</h2>
+        <div class="grp noview" id="ready">
+          <p class="mut" style="padding: 8px 0">З'явиться після зчитування.</p>
+        </div>
+        <h2 class="noview">Інші блоки</h2>
+        <div class="panel noview">
+          <p style="margin-top: 0">Гальма, кермо, фари й кузов: номер, прошивка й помилки.</p>
+          <button class="btn w" id="mods">Перевірити всі блоки</button>
+          <div id="modR"></div>
+        </div>
+      </section>
+
+      <section id="t-more" hidden>
+        <div class="seg" id="mSeg">
+          <button data-k="trip">Поїздки</button><button data-k="tool" class="noview">Інструменти</button
+          ><button data-k="set">Налаштування</button>
+        </div>
+        <div id="m-trip">
+          <div id="week"></div>
+          <div class="tiles live" id="trip"></div>
+          <button class="btn w live" id="tripEnd">Завершити й зберегти</button>
+          <h2 class="live">Розгін</h2>
+          <div class="panel live">
+            <div class="row">
+              <div>
+                <span class="num" id="acV" style="font-size: 40px; font-weight: 700">0,0 с</span>
+                <p class="mut sm" id="acS">Стань, натисни «Готово» і рушай</p>
+              </div>
+              <button class="btn pri" id="acB">Готово</button>
+            </div>
+            <p class="mut sm">Точність близько ±0,3 с. Лише на закритій ділянці, телефон у тримачі.</p>
+          </div>
+          <h2>Збережені поїздки</h2>
+          <div class="grp" id="trips"></div>
+        </div>
+        <div id="m-tool">
+          <h2 style="margin-top: 8px">Запис логу</h2>
+          <div class="panel">
+            <p id="logS">Запис вимкнено.</p>
+            <div class="btns">
+              <button class="btn" id="logB">Почати запис</button
+              ><button class="btn" id="logC">Забрати CSV</button>
+            </div>
+          </div>
+          <h2>Адаптер</h2>
+          <div class="panel">
+            <div id="adp" class="mut">Не підключено.</div>
+            <button class="btn w" id="probe">Перевірити коди DPF</button>
+            <div id="prR"></div>
+          </div>
+          <h2>Пошук прихованих даних</h2>
+          <div class="panel">
+            <p class="mut sm" style="margin-top: 0">
+              Питає блок двигуна про понад 2000 кодів і записує, на які він відповів. Триває кілька хвилин,
+              авто має стояти. Лише читання.
+            </p>
+            <p id="scT" hidden></p>
+            <div class="btns">
+              <button class="btn" id="scB">Почати пошук</button
+              ><button class="btn" id="scC">Забрати результат</button>
+            </div>
+          </div>
+          <h2>Свої датчики</h2>
+          <div class="grp" id="cust"></div>
+          <button class="btn w" id="addP">Додати датчик за кодом</button>
+          <h2>Термінал</h2>
+          <div class="panel">
+            <p class="mut sm" style="margin-top: 0">Лише команди читання: AT, 01, 02, 03, 07, 09, 0A, 22.</p>
+            <div class="row">
+              <input
+                id="cmd"
+                placeholder="010C"
+                aria-label="Команда"
+                autocapitalize="characters"
+                autocomplete="off"
+              /><button class="btn" id="cmdB">Надіслати</button>
+            </div>
+            <pre
+              id="out"
+              style="white-space: pre-wrap; overflow-wrap: anywhere; margin: 10px 0 0; font-size: 14px"
+            ></pre>
+          </div>
+        </div>
+        <div id="m-set">
+          <h2 class="noview" style="margin-top: 8px">Автопідключення</h2>
+          <div class="panel noview">
+            <label style="margin-top: 0"
+              >Підключатись без натискання<select id="sAuto">
+                <option value="1">Увімкнено</option>
+                <option value="0">Вимкнено</option>
+              </select></label
+            >
+            <div id="nat"></div>
+          </div>
+          <h2>Обмін між телефонами</h2>
+          <div class="panel" id="syn"></div>
+          <h2>Вигляд авто</h2>
+          <div class="panel">
+            <div class="sw" id="sw"></div>
+            <input type="file" accept="image/*" id="phF" hidden />
+            <div class="btns">
+              <button class="btn" id="phB">Поставити своє фото</button
+              ><button class="btn" id="phX">Прибрати фото</button>
+            </div>
+            <p class="mut sm">Фото з'явиться на всіх твоїх телефонах з обміном.</p>
+          </div>
+          <h2>Дані</h2>
+          <div class="panel">
+            <label class="noview" style="margin-top: 0"
+              >Шкала сажі<select id="sScale">
+                <option value="1">Байт = відсоток (0–100)</option>
+                <option value="0.392157">Байт × 100 / 255</option>
+              </select></label
+            ><label class="noview"
+              >Звук і голос при регенерації та перегріві<select id="sSnd">
+                <option value="1">Увімкнено</option>
+                <option value="0">Вимкнено</option>
+              </select></label
+            ><label>Об'єм бака, л<input id="sTank" inputmode="numeric" /></label
+            ><button class="btn w" id="xfer">Код даних для перенесення</button
+            ><button class="btn w" id="wipe">Очистити історію</button>
+          </div>
+          <h2>Про програму</h2>
+          <div class="grp" id="about"></div>
+          <p class="mut sm" style="margin-top: 18px">
+            Додаток тільки читає дані. Єдина дія, що змінює щось в авто, це стирання помилок, і вона питає
+            підтвердження. Не користуйся ним за кермом.
+          </p>
+        </div>
+      </section>
+    </main>
+    <div id="fd"></div>
+    <nav><div id="nav"></div></nav>
+    <div id="sh" hidden><div role="dialog" aria-modal="true" id="shB"></div></div>
+    <div id="toast" role="status" hidden></div>
+    <script type="module" src="./src/entry.ts"></script>
+  </body>
+</html>
