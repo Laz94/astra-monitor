@@ -42,6 +42,10 @@
           <h1 id="vT">—</h1>
           <p class="mut" id="vS"></p>
         </div>
+        <div id="dgH" hidden>
+          <h2>Що не так</h2>
+          <div class="grp" id="dgL"></div>
+        </div>
         <div id="dials"></div>
         <button id="conBtn" class="pri">
           <span
@@ -89,6 +93,10 @@
         </div>
         <h2 class="dl">Показники фільтра</h2>
         <div class="grp" id="dList"></div>
+        <div id="dpfH" hidden>
+          <h2>Як змінюється фільтр</h2>
+          <div class="grp" id="dpfT"></div>
+        </div>
         <h2>Регенерації</h2>
         <div class="panel">
           <div id="regs"></div>
@@ -103,6 +111,14 @@
             <p>
               Не глуши двигун, якщо можеш. Їдь рівно, краще трасою, приблизно 2000 об/хв і вище, 10–20 хвилин.
               Підвищені холості, гарячий запах і вентилятор після зупинки в цей час нормальні.
+            </p>
+          </details>
+          <details>
+            <summary>Регенерація не починається</summary>
+            <p>
+              Блок починає випал, коли сажі понад 80 %, двигун працює більше 2 хвилин і прогрітий понад 70 °C,
+              а помилок, пов'язаних із фільтром, немає. Кілька хвилин на холостому ходу або зупинка двигуна
+              випал переривають.
             </p>
           </details>
           <details>
@@ -168,6 +184,10 @@
         <div id="errs" style="margin-top: 16px"></div>
         <button class="btn w" id="clr" hidden>Стерти помилки</button>
         <button class="btn w" id="rep">Скопіювати звіт для сервісу</button>
+        <div id="errH" hidden>
+          <h2>Історія помилок</h2>
+          <div class="grp" id="errL"></div>
+        </div>
         <h2 class="noview">Готовність до техогляду</h2>
         <div class="grp noview" id="ready">
           <p class="mut" style="padding: 8px 0">З'явиться після зчитування.</p>
@@ -181,7 +201,10 @@
         </div>
         <h2 class="noview">Інші блоки</h2>
         <div class="panel noview">
-          <p style="margin-top: 0">Гальма, кермо, фари й кузов: номер, прошивка й помилки.</p>
+          <p style="margin-top: 0">
+            Гальма, кермо, фари й кузов: номер, прошивка й помилки. Читаються самі раз на день, коли авто
+            стоїть.
+          </p>
           <button class="btn w" id="mods">Перевірити всі блоки</button>
           <div id="modR"></div>
         </div>
@@ -211,32 +234,26 @@
           <div class="grp" id="trips"></div>
         </div>
         <div id="m-tool">
-          <h2 style="margin-top: 8px">Запис логу</h2>
-          <div class="panel">
-            <p id="logS">Запис вимкнено.</p>
-            <div class="btns">
-              <button class="btn" id="logB">Почати запис</button
-              ><button class="btn" id="logC">Забрати CSV</button>
+          <h2 style="margin-top: 8px">Робиться само</h2>
+          <div class="grp">
+            <div class="li">
+              <span>Журнал поїздки<small id="logS"></small></span
+              ><button class="btn" id="logC">Забрати</button>
             </div>
+            <div class="li">
+              <span>Приховані дані<small id="scT"></small></span><button class="btn" id="scC">Забрати</button>
+            </div>
+            <details>
+              <summary>Коди DPF</summary>
+              <div id="prR"><p class="mut">З'являться після підключення, коли авто стоїть.</p></div>
+            </details>
           </div>
+          <p class="mut sm">
+            Після підключення програма сама читає помилки двигуна, раз на день інших блоків, і на зупинках
+            шукає нові коди. Кнопки потрібні, лише щоб забрати результат.
+          </p>
           <h2>Адаптер</h2>
-          <div class="panel">
-            <div id="adp" class="mut">Не підключено.</div>
-            <button class="btn w" id="probe">Перевірити коди DPF</button>
-            <div id="prR"></div>
-          </div>
-          <h2>Пошук прихованих даних</h2>
-          <div class="panel">
-            <p class="mut sm" style="margin-top: 0">
-              Питає блок двигуна про понад 2000 кодів і записує, на які він відповів. Триває кілька хвилин,
-              авто має стояти. Лише читання.
-            </p>
-            <p id="scT" hidden></p>
-            <div class="btns">
-              <button class="btn" id="scB">Почати пошук</button
-              ><button class="btn" id="scC">Забрати результат</button>
-            </div>
-          </div>
+          <div class="panel"><div id="adp" class="mut">Не підключено.</div></div>
           <h2>Свої датчики</h2>
           <div class="grp" id="cust"></div>
           <button class="btn w" id="addP">Додати датчик за кодом</button>
@@ -296,7 +313,13 @@
                 <option value="0">Вимкнено</option>
               </select></label
             ><label>Об'єм бака, л<input id="sTank" inputmode="numeric" /></label
-            ><button class="btn w" id="xfer">Код даних для перенесення</button
+            ><button class="btn w" id="csB">Додати історію з Car Scanner</button
+            ><input type="file" id="csF" hidden />
+            <p class="mut sm" id="csN">
+              Файл логу: у Car Scanner «Налаштування» → «Адаптер OBDII ELM327» → експорт логів. Він читається
+              лише на цьому телефоні.
+            </p>
+            <button class="btn w" id="xfer">Код даних для перенесення</button
             ><button class="btn w" id="wipe">Очистити історію</button>
           </div>
           <h2>Про програму</h2>

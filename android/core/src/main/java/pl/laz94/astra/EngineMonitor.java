@@ -30,6 +30,7 @@ public class EngineMonitor extends ElmClient {
     STOPPED = 2,
     SILENT = 3;
   final Out out;
+  final Diagnosis diagnosis;
   public long pause = 5000,
     offAfter = 60000,
     step = 350,
@@ -39,6 +40,7 @@ public class EngineMonitor extends ElmClient {
   public EngineMonitor(InputStream in, OutputStream os, Out out) {
     super(in, os);
     this.out = out;
+    diagnosis = new Diagnosis(out);
   }
 
   // ---- запис
@@ -80,6 +82,57 @@ public class EngineMonitor extends ElmClient {
       if (!c.matches("(01|1A)[0-9A-F]{2}|22[0-9A-F]{4}") || dead.getOrDefault(c, 0) >= 3) continue; // лише команди читання
       read(c);
       n--;
+    }
+  }
+
+  // ---- пошук прихованих даних: по кілька кодів на кожній зупинці, поки не пройде всі
+  static final int[] SCAN_BLOCKS = { 0x20, 0x30, 0x32, 0x33, 0x23, 0x11, 0x15, 0x16, 0x1C };
+  static final int SCAN_SIZE = SCAN_BLOCKS.length * 256;
+  static final long SCAN_AGAIN = 7 * 86400000L;
+  final Map<String, String> found = new TreeMap<>();
+  int scanAt = -1;
+  long scanEnd = 0;
+
+  void loadScan() {
+    scanAt = 0;
+    String s = out.get("found");
+    if (s == null) return;
+    try {
+      String[] x = s.split(";", -1);
+      scanAt = Integer.parseInt(x[0]);
+      scanEnd = Long.parseLong(x[1]);
+      for (String y : x[2].split(",")) if (y.contains("=")) found.put(y.split("=")[0], y.split("=")[1]);
+    } catch (RuntimeException e) {
+      scanAt = 0;
+    }
+  }
+
+  void saveScan() {
+    if (scanAt < 0) return;
+    StringBuilder s = new StringBuilder().append(scanAt).append(";").append(scanEnd).append(";");
+    for (Map.Entry<String, String> e : found.entrySet()) s.append(e.getKey()).append("=").append(e.getValue()).append(",");
+    out.put("found", s.toString());
+  }
+
+  /** Лише читання і лише коли авто стоїть: на ходу шина потрібна датчикам. */
+  void explore(int n, long wall) throws IOException {
+    if (scanAt < 0) loadScan();
+    if (scanAt >= SCAN_SIZE) {
+      if (wall - scanEnd < SCAN_AGAIN) return;
+      scanAt = 0;
+    }
+    for (; n > 0 && scanAt < SCAN_SIZE && !out.stop(); n--) {
+      String c = String.format("22%02X%02X", SCAN_BLOCKS[scanAt / 256], scanAt % 256);
+      int[] b = ask(c);
+      scanAt++;
+      if (b == null || b.length == 0) continue;
+      StringBuilder h = new StringBuilder();
+      for (int x : b) h.append(String.format("%02X", x));
+      found.put(c, h.toString());
+    }
+    if (scanAt >= SCAN_SIZE) {
+      scanEnd = wall;
+      saveScan();
     }
   }
 
@@ -143,6 +196,7 @@ public class EngineMonitor extends ElmClient {
 
   void flush(long wall) {
     if (!raw.isEmpty()) out.row(wall, raw);
+    saveScan();
     saveTrip();
   }
 
@@ -361,6 +415,7 @@ public class EngineMonitor extends ElmClient {
       }
       if (chkAt != 0 && now - chkAt < pause) {
         sweep(plan, 3);
+        if (sp != null && sp.length > 0 && sp[0] == 0) explore(2, wall);
         nap(step);
         continue;
       }
@@ -484,6 +539,7 @@ public class EngineMonitor extends ElmClient {
           );
         } else if (soot[0] < 90) full = false;
       }
+      diagnosis.check(this::alive, rpm, sp == null || sp.length == 0 ? 0 : sp[0], c, wall);
       if (dtcAt == 0 || now - dtcAt > 300000) {
         dtcAt = now;
         faults();

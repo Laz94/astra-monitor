@@ -5,6 +5,8 @@ import { today } from '../core/format';
 import { inflate } from '../garage/links';
 import { hasGarage, importGarage } from '../garage/model';
 import { absorb } from './background';
+import { faultHistory, mergeFaultHistory } from './faults';
+import { addHistory, dayHistory } from './recorder';
 
 const MIN_PASSWORD = 8;
 
@@ -20,6 +22,8 @@ const snapshot = () => ({
   snaps: app.sootHistory,
   trips: app.trips,
   dtc: store.get('dtc', null),
+  days: dayHistory(),
+  faults: faultHistory(),
   last: store.get('full', null),
 });
 
@@ -27,6 +31,8 @@ function restore(data: ReturnType<typeof snapshot>): void {
   if (data?.app !== 'astra' || !data.garage) throw new Error('У файлі немає даних Astra');
   importGarage(data.garage);
   absorb({ regs: data.regs, snaps: data.snaps, trips: data.trips, dtc: data.dtc, last: data.last });
+  addHistory(data.days ?? {});
+  mergeFaultHistory(data.faults ?? []);
   Object.assign(cfg, data.cfg);
   saveCfg();
   if (!store.get('custom', []).length) store.set('custom', data.custom ?? []);

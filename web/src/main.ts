@@ -13,6 +13,9 @@ import { checkFuel, recordLive } from './features/recorder';
 import { initSettings } from './features/settings';
 import { checkUpdate } from './features/update';
 import { drawCustomSensors, initTools } from './features/tools';
+import { drawDiagnosis } from './features/advisor';
+import { initAutoCheck } from './features/autocheck';
+import { initCarScanner } from './features/carscanner';
 import { initTransfer } from './features/transfer';
 import { drawTrips, initTrips, measureAcceleration, tick } from './features/trips';
 import { initForms } from './garage/forms';
@@ -39,6 +42,8 @@ export function start() {
   initSync();
   initBackground();
   initTransfer();
+  initCarScanner();
+  initAutoCheck();
   initDemo();
   initForms();
   initLinks();
@@ -86,6 +91,8 @@ export function start() {
   }, 300);
   setInterval(tick, 1000);
   setInterval(recordLive, 5000);
+  drawDiagnosis();
+  setInterval(() => !document.hidden && drawDiagnosis(), 3000);
   void checkUpdate();
   // просимо браузер не стирати дані, коли бракує місця
   void navigator.storage?.persist?.();

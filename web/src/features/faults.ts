@@ -3,8 +3,9 @@ import { TABS } from '../app/router';
 import { app, store, value } from '../app/state';
 import { hexId, toHex, uint } from '../core/bytes';
 import { describeDtc, dtcCode, loadStandardNames } from '../core/dtc';
+import { addFaults, type FaultRecord } from '../core/carscanner';
 import { FAULT_MODES, mergeFaults, readCodes, readReadiness } from '../core/faults';
-import { escapeHtml } from '../core/format';
+import { dateDots, dateTime, escapeHtml, isoDate } from '../core/format';
 import type { Fault } from '../core/types';
 import { copyReport } from './logger';
 import { drawEcu, readEcu, readFreezeFrame } from './ecu';
@@ -94,6 +95,7 @@ async function scan(): Promise<void> {
     if (!demo) {
       const c = result.faults.map((e) => ({ c: e.c, k: e.k, d: describeDtc(e.c)[0] }));
       store.set('dtc', { t: Date.now(), c });
+      rememberFaults(result.faults.map((e) => [e.c, 'Двигун']));
     }
     await loadStandardNames().catch(() => {});
     drawScan(result);
@@ -194,6 +196,7 @@ function moduleRow(m: ModuleReport): string {
 async function scanModules(): Promise<void> {
   if (app.mode !== 'on') return toast('Спершу підключи адаптер');
   if (value('speed') > 0) return toast('Спершу зупинись');
+  if (app.pollPaused) return;
   const button = $('mods');
   button.disabled = true;
   app.pollPaused = 1;
@@ -216,15 +219,77 @@ async function scanModules(): Promise<void> {
     toast(e.message);
   }
   app.pollPaused = 0;
+  rememberFaults(
+    reports.flatMap((m) =>
+      m.codes.map((c): [string, string] => [c.replace(/-00$/, ''), m.name.replace(/ \(.*/, '')]),
+    ),
+  );
   button.disabled = false;
   button.textContent = 'Перевірити ще раз';
-  $('modR').innerHTML =
-    reports.map(moduleRow).join('') + '<p class="mut sm">Перший раз звір номери й помилки з OPL Monitor.</p>';
+  if (reports.some((m) => m.answered)) store.set('mods', { t: Date.now(), m: reports });
+  drawModules(reports);
+}
+
+const drawModules = (reports: ModuleReport[], t = Date.now()) => {
+  $('modR').innerHTML = `${reports.map(moduleRow).join('')}<p class="mut sm">Перевірено ${dateTime(t)}.</p>`;
+};
+export const modulesCheckedAt = (): number => store.get('mods', null)?.t ?? 0;
+
+export const autoScanModules = scanModules;
+export const autoScanFaults = async (): Promise<void> => {
+  if (!$('scan').disabled) await scan();
+};
+
+export const faultHistory = (): FaultRecord[] => store.get('dtcH', []);
+
+function rememberFaults(found: [code: string, module: string][], t = Date.now()): void {
+  if (!found.length) return;
+  saveFaultHistory(addFaults(faultHistory(), found, t));
+}
+
+/** Додає чужу історію до своєї: з логу Car Scanner або резервної копії. */
+export function mergeFaultHistory(records: FaultRecord[]): void {
+  if (!records.length) return;
+  let history = faultHistory();
+  for (const r of records) {
+    history = addFaults(history, [[r.c, r.m]], r.from);
+    history = addFaults(history, [[r.c, r.m]], r.to);
+  }
+  saveFaultHistory(history);
+}
+
+function saveFaultHistory(history: FaultRecord[]): void {
+  store.set('dtcH', history);
+  drawFaultHistory();
+}
+
+/** Найновіші перші. Старий запис не означає, що помилка є зараз. */
+function drawFaultHistory(): void {
+  const byModule = new Map<string, FaultRecord[]>();
+  for (const f of faultHistory()) byModule.set(f.m, [...(byModule.get(f.m) ?? []), f]);
+  const date = (t: number) => dateDots(isoDate(new Date(t)));
+  $('errH').hidden = !byModule.size;
+  $('errL').innerHTML = [...byModule]
+    .map(
+      ([name, list]) =>
+        `<details><summary>${escapeHtml(name)}<span class="sm mut" style="margin:0 12px 0 auto">${list.length}</span></summary>${list
+          .map(
+            (f) =>
+              `<div class="li"><span>${escapeHtml(f.c)}<small>${escapeHtml(describeDtc(f.c)[0])}</small></span><span class="sm mut nw" style="flex:none;margin-left:auto">${date(f.to)}</span></div>`,
+          )
+          .join('')}</details>`,
+    )
+    .join('');
 }
 
 export function initFaults(): void {
   drawEcu();
-  void loadStandardNames().catch(() => {});
+  drawFaultHistory();
+  const modules = store.get('mods', null);
+  if (modules) drawModules(modules.m, modules.t);
+  void loadStandardNames()
+    .then(drawFaultHistory)
+    .catch(() => {});
   $('scan').onclick = scan;
   $('mods').onclick = scanModules;
   $('rep').onclick = copyReport;

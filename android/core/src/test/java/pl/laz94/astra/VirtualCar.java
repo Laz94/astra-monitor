@@ -61,7 +61,11 @@ final class VirtualCar {
     return hex == null ? "NO DATA" : String.format("7E8%02X", hex.length() / 2) + hex;
   }
 
+  /** Додаткові відповіді: код → повний кадр */
+  final java.util.Map<String, String> extra = new java.util.concurrent.ConcurrentHashMap<>();
+
   private String data(String command) {
+    if (extra.containsKey(command)) return extra.get(command);
     switch (command) {
       case "010C":
         return String.format("410C%04X", (int) (rpm * 4));

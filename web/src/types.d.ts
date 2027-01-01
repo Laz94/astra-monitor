@@ -14,6 +14,8 @@ interface AstraNative {
   /** Додає в журнал показники, зчитані відкритою програмою */
   row?(json: string): void;
   bgClear(): void;
+  /** Приховані коди, знайдені у фоні */
+  found?(): string;
   plan(pids: string): void;
   setDist(km: number): void;
   getDist(): string;

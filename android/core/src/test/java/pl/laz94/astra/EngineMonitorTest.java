@@ -106,6 +106,57 @@ public class EngineMonitorTest {
   }
 
   @Test(timeout = 20000)
+  public void searchesHiddenCodesOnlyWhileStanding() throws IOException {
+    drive(() -> {}, this::engineOff);
+    assertFalse("на ходу пошук не йде", car.commands.contains("222000"));
+    car.rpm = 800;
+    car.speed = 0;
+    drive(() -> {}, this::engineOff);
+    assertTrue(car.commands.contains("222000"));
+    int first = Integer.parseInt(phone.memory.get("found").split(";")[0]);
+    assertTrue(first > 0);
+    car.rpm = 800;
+    drive(() -> {}, this::engineOff);
+    assertTrue("продовжує з того самого місця", Integer.parseInt(phone.memory.get("found").split(";")[0]) > first);
+    assertEquals(1, Collections.frequency(car.commands, "222000"));
+  }
+
+  /** Навантаження 80 %, блок просить 200 кПа */
+  private void underLoad(int realKpa) {
+    car.extra.put("0104", "4104CC");
+    car.extra.put("22328A", "62328A4E20");
+    car.extra.put("010B", String.format("410B%02X", realKpa));
+  }
+
+  @Test(timeout = 20000)
+  public void reportsTurboThatDoesNotFollowCommand() throws IOException {
+    underLoad(140);
+    drive(() -> {}, () -> {}, this::engineOff);
+    assertTrue(phone.notified("Турбіна не дотягує"));
+  }
+
+  @Test(timeout = 20000)
+  public void staysQuietWhenTurboFollows() throws IOException {
+    underLoad(190);
+    drive(() -> {}, () -> {}, this::engineOff);
+    assertFalse(phone.notified("Турбіна"));
+  }
+
+  @Test(timeout = 20000)
+  public void reportsEngineThatNeverWarmsUp() throws IOException {
+    car.coolant = 60;
+    EngineMonitor m = monitor();
+    m.diagnosis.warmAfter = 100;
+    Thread road = new Thread(() -> {
+      ElmClient.nap(4500);
+      engineOff();
+    });
+    road.start();
+    m.run();
+    assertTrue(phone.notified("не прогрівається"));
+  }
+
+  @Test(timeout = 20000)
   public void announcesRegenerationFromStartToEnd() throws IOException {
     drive(
       () -> car.burning = true,

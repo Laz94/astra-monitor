@@ -3,14 +3,28 @@ import { app, formatValue, value } from '../app/state';
 import { dateTime } from '../core/format';
 import { SENSORS, sensorById } from '../core/sensors';
 
+const currentLog = () => app.recording || app.finishedLog;
+
 export const drawLogger = () => {
-  $('logB').textContent = app.recording ? 'Зупинити запис' : 'Почати запис';
+  const log = currentLog();
   $('logS').textContent = app.recording
-    ? `Іде запис: ${app.recording.length} рядків, ${app.recording.ids.length} датчиків${app.mode === 'demo' ? ' (демо)' : ''}.`
-    : app.finishedLog
-      ? `Готово: ${app.finishedLog.length} рядків.`
-      : 'Запис вимкнено. Пише всі активні датчики щосекунди.';
+    ? `Пишеться: ${log.length} рядків, ${log.ids.length} датчиків.`
+    : log
+      ? `Остання поїздка: ${log.length} рядків.`
+      : 'Почнеться після підключення.';
 };
+
+/** Щосекундний журнал поїздки. Починається сам і закінчується разом зі з'єднанням. */
+export function startLog(): void {
+  if (app.recording) return;
+  app.recording = [];
+  app.recording.ids = SENSORS.filter((s) => app.values[s.id] || app.chosenPids[s.id]).map((s) => s.id);
+}
+
+export function finishLog(): void {
+  if (app.recording?.length) app.finishedLog = app.recording;
+  app.recording = null;
+}
 
 export const copyReport = () => {
   const l = [
@@ -41,25 +55,8 @@ export const copyReport = () => {
 };
 
 export function initLogger() {
-  $('logB').onclick = () => {
-    if (app.recording && !app.recording.stop) {
-      const r = app.recording;
-      app.finishedLog = r;
-      app.recording = null;
-      $('logB').textContent = 'Почати запис';
-    } else {
-      if (app.mode === 'off') {
-        return toast('Спершу підключись');
-      }
-      app.recording = [];
-      app.recording.ids = SENSORS.filter((s) => app.values[s.id]).map((s) => s.id);
-      app.finishedLog = null;
-      $('logB').textContent = 'Зупинити запис';
-    }
-    drawLogger();
-  };
   $('logC').onclick = () => {
-    const r = app.recording || app.finishedLog;
+    const r = currentLog();
     if (!r?.length) {
       return toast('Логу ще немає');
     }
