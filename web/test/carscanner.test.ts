@@ -19,7 +19,7 @@ const session = (stamp: string, talk: Talk) =>
   talk.map(([command, reply]) => `${command}\n${reply}\n\n>`).join('');
 
 const OUR_MASK: Talk[number] = ['0100', '7E8064100983B0013'];
-const OTHER_MASK: Talk[number] = ['0100', '7E80641000000FFFF'];
+const OTHER_MASK: Talk[number] = ['0100', '7E806' + '41000000FFFF'];
 const coolant = (c: number): Talk[number] => ['0105', '7E8034105' + hex([c + 40])];
 
 const LOG = [
