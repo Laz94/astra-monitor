@@ -128,3 +128,17 @@ test('разом із помилками читаються тести блок�
   const sent = await page.evaluate(() => window.car.sent);
   expect(sent.filter((c) => /^(04|08|2E|31|11)/.test(c))).toEqual([]);
 });
+
+test('журнал, помилки й приховані дані збираються без жодної кнопки', async ({ android }) => {
+  const page = await android({ faults: '2453', data: { '222003': '0A0B' } });
+  await connect(page);
+  await expect(page.locator('#eT')).toHaveText('Знайдено помилок: 1', { timeout: 20_000 });
+  await expect(page.locator('#dgL')).toContainText('датчика тиску DPF');
+  await tab(page, 'Ще');
+  await page.getByRole('button', { name: 'Інструменти' }).click();
+  await expect(page.locator('#logS')).toContainText('Пишеться');
+  await expect(page.locator('#prR')).toContainText('22336A');
+  await expect(page.locator('#scT')).toContainText('Знайдено кодів: 1', { timeout: 30_000 });
+  const sent = await page.evaluate(() => window.car.sent);
+  expect(sent.filter((c) => !READ_ONLY.test(c))).toEqual([]);
+});

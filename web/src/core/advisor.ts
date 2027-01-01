@@ -1,3 +1,4 @@
+import type { GapVerdict, Unusual } from './blackbox';
 import type { Burn, Fault, Level, Trip } from './types';
 
 /**
@@ -15,6 +16,10 @@ export interface CarFacts {
   consumption: number[];
   /** id прострочених пунктів плану ТО */
   overdue: string[];
+  /** Чи встигають вузли за командами блока */
+  gaps?: GapVerdict[];
+  /** Що вибилось зі звичного для цього авто */
+  unusual?: Unusual[];
   now: number;
 }
 
@@ -128,6 +133,11 @@ const egr: Rule = (car) => {
         title: 'Перевір клапан EGR',
         why: `${list(found)}. На дизелі це найчастіше нагар. Він також додає сажі у фільтр.`,
         steps: [
+          ...(found.includes('P0401')
+            ? [
+                'Якщо клапан рухається як треба, оглянь заслінку обходу охолоджувача EGR: на 1.6 CDTI ламалась її вісь',
+              ]
+            : []),
           'Чистка клапана й каналів',
           "Роз'єм і проводка клапана",
           'Після чистки порівняй задане й фактичне відкриття у «Живі дані»',
@@ -168,8 +178,9 @@ const fuelPressure: Rule = (car) => {
 
 const thermostat: Rule = (car) => {
   const found = codes(car, /^P(0128|0116)$/);
-  const { cool, run, rpm } = car.values;
-  const cold = (rpm ?? 0) > 400 && (run ?? 0) > 20 && cool != null && cool < 75;
+  const { cool, run, speed } = car.values;
+  // на холостому взимку дизель законно холоне, тому судимо лише в русі
+  const cold = (speed ?? 0) > 40 && (run ?? 0) > 20 && cool != null && cool < 75;
   return found.length || cold
     ? {
         id: 'thermostat',
@@ -211,7 +222,7 @@ const battery: Rule = ({ values, faults }) => {
   if (volt == null && !lowCode) return null;
   const running = (rpm ?? 0) > 400;
   const charging = running && volt != null && volt < 12.6;
-  const weak = !running && volt != null && volt < 12.2;
+  const weak = !running && volt != null && volt < 11.8;
   if (!charging && !weak && !lowCode) return null;
   const measured = volt == null ? '' : `${volt.toFixed(1).replace('.', ',')} В`;
   return charging
@@ -230,7 +241,7 @@ const battery: Rule = ({ values, faults }) => {
         id: 'battery',
         level: 'warn',
         title: 'Акумулятор слабкий',
-        why: `${measured ? measured + ' без двигуна, звичайно 12,4–12,8 В' : 'Блок помітив низьку напругу (P0562)'}.`,
+        why: `${measured ? measured + ' із заглушеним двигуном' : 'Блок помітив низьку напругу (P0562)'}.`,
         steps: [
           'Заряди зовнішнім зарядним',
           'Перевір клеми',
@@ -259,14 +270,21 @@ const frequentBurns: Rule = ({ burns, faults }) => {
   };
 };
 
-const sootHigh: Rule = ({ values }) => {
-  const soot = values.soot ?? 0;
-  return soot >= 85 && soot < 110
+/** Без цього блок двигуна випал не починає. */
+const burnBlockers = ({ values, faults }: CarFacts): string[] => [
+  ...((values.rpm ?? 0) > 600 && (values.cool ?? 99) < 70 ? ['двигун ще не нагрівся до 70 °C'] : []),
+  ...(faults.length ? ['у блоці є помилки'] : []),
+];
+
+const sootHigh: Rule = (car) => {
+  const soot = car.values.soot ?? 0;
+  const blockers = burnBlockers(car);
+  return soot >= 80 && soot < 110
     ? {
         id: 'soot-high',
         level: 'ok',
         title: 'Скоро почнеться регенерація',
-        why: `Сажа ${Math.round(soot)}%.`,
+        why: `Сажа ${Math.round(soot)}%.${blockers.length ? ` Можуть заважати: ${blockers.join(', ')}.` : ''}`,
         steps: [
           'Якщо можеш, проїдь 20–30 хвилин трасою',
           'Не глуши двигун, коли програма скаже, що випал почався',
@@ -319,6 +337,82 @@ const airFilter: Rule = ({ overdue }) =>
       }
     : null;
 
+const SLOW: Record<
+  GapVerdict['id'],
+  Omit<Advice, 'id' | 'level' | 'why'> & { why: (gap: string) => string }
+> = {
+  boost: {
+    title: 'Турбіна не дотягує до заданого тиску',
+    why: (gap) => `Під навантаженням наддув зазвичай на ${gap} кПа нижчий, ніж просить блок.`,
+    steps: [
+      'Оглянь патрубки й хомути інтеркулера: сліди оливи показують витік',
+      'Датчик тиску у впуску',
+      'Керування геометрією турбіни, і лише потім сама турбіна',
+    ],
+  },
+  egr: {
+    title: 'Клапан EGR не виконує команду',
+    why: (gap) => `Положення клапана зазвичай відрізняється від заданого на ${gap} %.`,
+    steps: ["Роз'єм клапана", 'Нагар: чистка клапана й каналів', 'Сам клапан'],
+  },
+  charge: {
+    title: 'Напруга нижча, ніж просить блок',
+    why: (gap) => `На заведеному двигуні зазвичай бракує ${gap} В.`,
+    steps: ['Клеми акумулятора й маса двигуна', 'Ремінь генератора', 'Генератор і його регулятор'],
+  },
+};
+
+const slowPart =
+  (id: GapVerdict['id']): Rule =>
+  ({ gaps }) => {
+    const found = gaps?.find((g) => g.id === id && !g.follows);
+    if (!found) return null;
+    const { title, why, steps } = SLOW[id];
+    const gap = found.gap.toFixed(id === 'charge' ? 1 : 0).replace('.', ',');
+    return { id: 'slow-' + id, level: 'warn', title, why: `${why(gap)} Вимірів: ${found.count}.`, steps };
+  };
+
+const number = (x: number) => x.toFixed(1).replace('.', ',');
+
+const injectors: Rule = ({ unusual = [] }) => {
+  const found = unusual.filter((u) => u.id.startsWith('bal'));
+  return found.length
+    ? {
+        id: 'injectors',
+        level: 'warn',
+        title: `Форсунка працює незвично: циліндр ${found.map((u) => u.id.slice(3)).join(', ')}`,
+        why: `${found.map((u) => `Корекція ${number(u.now)}, раніше в цього авто від ${number(u.lo)} до ${number(u.hi)} мм³`).join('. ')}.`,
+        steps: [
+          'Чи рівно працює двигун на холостих',
+          'Паливний фільтр',
+          'Тест форсунок на зворотку в сервісі',
+        ],
+      }
+    : null;
+};
+
+const HOTTER: Record<string, string> = {
+  cool: 'Охолоджувальна рідина гарячіша, ніж звичайно',
+  oilT: 'Олива гарячіша, ніж звичайно',
+  dp: 'Тиск на DPF вищий, ніж звичайно',
+};
+const aboveUsual: Rule = ({ unusual = [] }) => {
+  const found = unusual.filter((u) => HOTTER[u.id]);
+  return found.length
+    ? {
+        id: 'above-usual',
+        level: 'warn',
+        title: HOTTER[found[0].id],
+        why: `${found.map((u) => `${HOTTER[u.id]}: ${number(u.now)}, раніше не більше ${number(u.hi)}`).join('. ')}.`,
+        steps: [
+          'Згадай умови: спека, причіп чи гори пояснюють ріст',
+          'Якщо умови звичайні, перевір рівні рідин',
+          'Покажи це в сервісі, якщо повториться',
+        ],
+      }
+    : null;
+};
+
 const RULES: Rule[] = [
   oilPressure,
   overheating,
@@ -328,6 +422,11 @@ const RULES: Rule[] = [
   filterSensor,
   egr,
   boost,
+  slowPart('boost'),
+  slowPart('egr'),
+  slowPart('charge'),
+  injectors,
+  aboveUsual,
   fuelPressure,
   thermostat,
   glow,

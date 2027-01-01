@@ -15,6 +15,8 @@ import {
   subscribePacket,
 } from '../core/mqtt';
 import { absorb } from '../features/background';
+import { faultHistory } from '../features/faults';
+import { importedDays } from '../features/recorder';
 import { hasGarage } from '../garage/model';
 
 /**
@@ -99,6 +101,7 @@ function dial(s: Socket): void {
         setTimeout(() => {
           void publishState(true);
           void publishGarage();
+          void publishHistory();
         }, 1500);
       }
     }
@@ -162,6 +165,14 @@ export async function publishState(force = false): Promise<void> {
     dtc: store.get('dtc', null),
     last,
   });
+}
+
+/** Історія, додана з файлу, й список колишніх помилок. */
+export async function publishHistory(): Promise<void> {
+  const days = importedDays();
+  const faults = faultHistory();
+  if (isViewer || !readySockets().length || !(faults.length || Object.keys(days).length)) return;
+  await publish('h', { v: 1, h: { days, faults } });
 }
 
 export async function publishGarage(): Promise<void> {
@@ -259,7 +270,7 @@ async function wipeServers(): Promise<boolean> {
   native?.setSync?.('');
   const targets = readySockets();
   if (!targets.length) return false;
-  for (const branch of ['', 'g']) seenTopics.add(app.topic + deviceId() + branch);
+  for (const branch of ['', 'g', 'h']) seenTopics.add(app.topic + deviceId() + branch);
   for (const branch of ['bg', 'bgr']) seenTopics.add(app.topic + branch);
   for (const topic of seenTopics) {
     targets.forEach((s) => s.ws!.send(publishPacket(topic, new Uint8Array(0))));

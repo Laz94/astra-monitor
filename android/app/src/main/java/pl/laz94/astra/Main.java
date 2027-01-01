@@ -297,6 +297,12 @@ public class Main extends Activity {
       Store.clear(Main.this);
     }
 
+    /** Знайдені у фоні приховані коди: «позиція;час завершення;КОД=БАЙТИ,…» */
+    @JavascriptInterface
+    public String found() {
+      return Link.prefs(Main.this).getString("s_found", "");
+    }
+
     @JavascriptInterface
     public void plan(String codes) {
       Link.prefs(Main.this).edit().putString("plan", codes).apply();

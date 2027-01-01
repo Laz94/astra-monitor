@@ -2,7 +2,18 @@ import { $, openSheet, patchHtml } from '../app/dom';
 import { icon } from '../app/icons';
 import { isViewer, native } from '../app/platform';
 import { app, cfg, formatValue, liveSnapshot, store, value } from '../app/state';
-import { emptyRecorder, feed, judgeOdometer, type Recorder, type Row, type Stats } from '../core/blackbox';
+import {
+  emptyRecorder,
+  feed,
+  findUnusual,
+  judgeGaps,
+  judgeOdometer,
+  mergeDays,
+  trendOf,
+  type Recorder,
+  type Row,
+  type Stats,
+} from '../core/blackbox';
 import { dateTime, escapeHtml, isoDate, thousands, toNumber } from '../core/format';
 import { SENSORS, decodeRaw, sensorById } from '../core/sensors';
 import type { Trip } from '../core/types';
@@ -15,6 +26,8 @@ let recorder: Recorder = { ...emptyRecorder(), ...store.get('rec', {}) };
 let liveAt = 0;
 
 export const dayHistory = () => recorder.days;
+export const unusualNow = () => findUnusual(recorder.days);
+export const partVerdicts = () => judgeGaps(recorder);
 const tripStats = (trip: Trip): Stats | undefined => recorder.trips[trip.t];
 
 const parseRows = (text: string): Row[] =>
@@ -37,6 +50,42 @@ function record(rows: Row[]): void {
   // і без нових записів: питання мало лишитись без відповіді, а гараж з'явитись пізніше
   useOdometer();
   drawRefuelHint();
+  drawFilterTrends();
+}
+
+/** Дні з логу Car Scanner: їх немає у фоновому журналі, тому на інший телефон передаємо окремо. */
+export const importedDays = (): Recorder['days'] => store.get('hist', {});
+
+export function importDays(days: Recorder['days']): void {
+  store.set('hist', { ...importedDays(), ...days });
+  addHistory(days);
+}
+
+/** Дні з резервної копії, логу Car Scanner або іншого телефона. */
+export function addHistory(days: Recorder['days']): void {
+  recorder = mergeDays(recorder, days);
+  store.set('rec', recorder);
+  drawFilterTrends();
+}
+
+const TRENDS: [id: string, name: string][] = [
+  ['avg', 'Між випалами'],
+  ['rgT', 'Тривалість випалу'],
+  ['rgA', 'Температура випалу'],
+];
+const month = (day: string) => `${day.slice(5, 7)}.${day.slice(0, 4)}`;
+
+/** Як фільтр старіє: найстаріше й найновіше відоме значення поруч. */
+function drawFilterTrends(): void {
+  const rows = TRENDS.flatMap(([id, name]) => {
+    const trend = trendOf(recorder.days, id);
+    const s = sensorById(id);
+    if (!trend || !s) return [];
+    const { from, to } = trend;
+    return `<button class="li" data-s="${id}"><span>${name}<small>${month(from.day)} → ${month(to.day)}</small></span><span class="num nw" style="flex:none">${formatValue(s, from.v)} → ${formatValue(s, to.v)}<i>${escapeHtml(s.u)}</i></span></button>`;
+  });
+  $('dpfH').hidden = !rows.length;
+  patchHtml($('dpfT'), rows.join(''));
 }
 
 /** Забирає все нове з фонового журналу Android. */

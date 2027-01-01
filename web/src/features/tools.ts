@@ -1,7 +1,7 @@
 import { $, closeSheet, copyText, openSheet, toast } from '../app/dom';
 import { render } from '../app/render';
-import { customSensors, app, formatValue, store, value } from '../app/state';
-import { dateTime, escapeHtml } from '../core/format';
+import { customSensors, app, formatValue, store } from '../app/state';
+import { escapeHtml } from '../core/format';
 import { calc } from '../core/formula';
 import { SENSORS, makeCustomSensor, sensorById } from '../core/sensors';
 import { askPid } from '../obd/protocol';
@@ -15,13 +15,6 @@ export function drawAdapter() {
       : 'Не підключено.';
 }
 
-export const SCAN_BLOCKS = [32, 48, 50, 51, 35, 17, 21, 22, 28];
-
-export const setScanText = (t) => {
-  $('scT').hidden = !t;
-  $('scT').textContent = t || '';
-};
-
 export function drawCustomSensors() {
   $('cust').innerHTML = customSensors.length
     ? customSensors
@@ -33,38 +26,36 @@ export function drawCustomSensors() {
     : '<p class="mut" style="padding:8px 0">Якщо знайдеш новий код Opel, додай його тут.</p>';
 }
 
+/** Які з кодів DPF віддає це авто і що в них. */
+export async function probeDpf(): Promise<void> {
+  const o = [];
+  for (const s of SENSORS.filter((s) => s.g === 'DPF')) {
+    for (const c of s.c) {
+      const b = await exclusive(() => askPid(c)).catch(() => null);
+      o.push([
+        s.n,
+        c,
+        b
+          ? b
+              .map((x) => x.toString(16).padStart(2, '0'))
+              .join(' ')
+              .toUpperCase()
+          : '',
+        b ? formatValue(s, s.f(b, c)) + ' ' + s.u : 'немає',
+      ]);
+    }
+  }
+  $('prR').innerHTML =
+    o
+      .map(
+        (x) =>
+          `<div class="li"><span>${x[0]}<small>${x[1]}${x[2] ? ', байти ' + x[2] : ''}</small></span><b class="${x[2] ? 'ok' : 'mut'}">${escapeHtml(x[3])}</b></div>`,
+      )
+      .join('') + '<button class="btn w" id="prC">Скопіювати результат</button>';
+  $('prC').onclick = () => copyText(o.map((x) => x.join(' | ')).join('\n'));
+}
+
 export function initTools() {
-  $('probe').onclick = async () => {
-    if (app.mode !== 'on') {
-      return toast('Спершу підключи адаптер');
-    }
-    $('prR').innerHTML = '<p>Перевіряю…</p>';
-    const o = [];
-    for (const s of SENSORS.filter((s) => s.g === 'DPF')) {
-      for (const c of s.c) {
-        const b = await exclusive(() => askPid(c)).catch(() => null);
-        o.push([
-          s.n,
-          c,
-          b
-            ? b
-                .map((x) => x.toString(16).padStart(2, '0'))
-                .join(' ')
-                .toUpperCase()
-            : '',
-          b ? formatValue(s, s.f(b, c)) + ' ' + s.u : 'немає',
-        ]);
-      }
-    }
-    $('prR').innerHTML =
-      o
-        .map(
-          (x) =>
-            `<div class="li"><span>${x[0]}<small>${x[1]}${x[2] ? ', байти ' + x[2] : ''}</small></span><b class="${x[2] ? 'ok' : 'mut'}">${escapeHtml(x[3])}</b></div>`,
-        )
-        .join('') + '<button class="btn w" id="prC">Скопіювати результат</button>';
-    $('prC').onclick = () => copyText(o.map((x) => x.join(' | ')).join('\n'));
-  };
   $('cmdB').onclick = async () => {
     const c = $('cmd').value.toUpperCase().replace(/\s/g, '');
     if (!/^(AT(I|RV|DP|DPN|@1)|0[12][0-9A-F]{2,4}|0[37A]|0[69][0-9A-F]{2}|22[0-9A-F]{4})$/.test(c)) {
@@ -80,77 +71,6 @@ export function initTools() {
       $('out').textContent = e.message;
     }
   };
-  if (app.scanResult) {
-    setScanText('Минулого разу знайдено кодів: ' + app.scanResult.r.length + '.');
-  }
-  $('scB').onclick = async () => {
-    if (app.scanning) {
-      app.scanning = 0;
-      return;
-    }
-    if (app.mode !== 'on') {
-      return toast('Спершу підключи адаптер');
-    }
-    if (value('speed') > 0) {
-      return toast('Спершу зупинись');
-    }
-    app.scanning = 1;
-    app.pollPaused = 1;
-    $('scB').textContent = 'Зупинити';
-    const R = [];
-    const t0 = Date.now();
-    const all = SCAN_BLOCKS.length * 256;
-    let i = 0;
-    let err = 0;
-    for (const h of SCAN_BLOCKS) {
-      for (let l = 0; l < 256 && app.scanning && app.link && err < 8; l++) {
-        const c = '22' + (h * 256 + l).toString(16).toUpperCase().padStart(4, '0');
-        try {
-          const b = await exclusive(() => askPid(c));
-          if (b) {
-            R.push([
-              c,
-              b
-                .map((x) => x.toString(16).padStart(2, '0'))
-                .join('')
-                .toUpperCase(),
-            ]);
-          }
-          err = 0;
-        } catch {
-          err++;
-        }
-        if (++i % 16 === 0) {
-          setScanText(
-            `Перевірено ${Math.round((i / all) * 100)}%, знайдено ${R.length}. Лишилось близько ${Math.max(1, Math.round((((Date.now() - t0) / i) * (all - i)) / 60000))} хв.`,
-          );
-        }
-      }
-    }
-    app.pollPaused = 0;
-    app.scanning = 0;
-    $('scB').textContent = 'Почати пошук';
-    app.scanResult = {
-      t: Date.now(),
-      r: R,
-      v: SENSORS.filter((s) => app.values[s.id]).map(
-        (s) => s.n + ': ' + formatValue(s, value(s.id)) + ' ' + s.u,
-      ),
-    };
-    store.set('found', app.scanResult);
-    setScanText(i < all ? `Зупинено. Знайдено ${R.length}.` : `Готово. Знайдено кодів: ${R.length}.`);
-  };
-  $('scC').onclick = () =>
-    app.scanResult?.r.length
-      ? copyText(
-          'Astra Монітор, знайдені коди, ' +
-            dateTime(app.scanResult.t) +
-            '\n' +
-            app.scanResult.r.map((x) => x.join(' ')).join('\n') +
-            '\n\nПоказники тоді:\n' +
-            app.scanResult.v.join('\n'),
-        )
-      : toast('Спершу запусти пошук');
   $('cust').onclick = (e) => {
     const i = e.target.dataset.del;
     if (i == null) {

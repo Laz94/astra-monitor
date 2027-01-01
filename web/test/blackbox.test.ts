@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { emptyRecorder, feed, findRefuel, judgeOdometer, type Row } from '../src/core/blackbox';
+import {
+  emptyRecorder,
+  feed,
+  findRefuel,
+  findUnusual,
+  judgeGaps,
+  judgeOdometer,
+  mergeDays,
+  trendOf,
+  type Row,
+  type Stat,
+} from '../src/core/blackbox';
 
 const T = +new Date(2026, 0, 10, 12);
 const MIN = 60_000;
@@ -65,4 +76,63 @@ describe('одометр', () => {
   ] as const)('%i при відомих %s, довіра %s → %s', (km, known, trusted, expected) => {
     expect(judgeOdometer(km, known, trusted)).toBe(expected);
   });
+});
+
+describe('команда блока й результат', () => {
+  const drive = (v: Record<string, number>, n = 20) =>
+    judgeGaps(
+      feed(
+        emptyRecorder(),
+        Array.from({ length: n }, (_, i) => row(i + 1, v)),
+        [],
+        56,
+      ),
+    );
+  const load = { rpm: 2200, load: 80, bstD: 200 };
+
+  it('наддув судимо лише під навантаженням і коли вимірів досить', () => {
+    expect(drive({ ...load, map: 190 })).toEqual([{ id: 'boost', gap: 10, count: 20, follows: true }]);
+    expect(drive({ ...load, map: 140 })[0].follows).toBe(false);
+    expect(drive({ ...load, map: 140 }, 5)).toEqual([]);
+    expect(drive({ ...load, map: 140, load: 15 })).toEqual([]);
+  });
+
+  it('заглушений двигун не доказ несправного генератора', () => {
+    expect(drive({ rpm: 0, altT: 14, volt: 12 })).toEqual([]);
+    expect(drive({ rpm: 800, altT: 14, volt: 12 })[0].follows).toBe(false);
+  });
+});
+
+describe('давня історія', () => {
+  const stat = (v: number): Stat => [v, v, v, 1, v, v];
+
+  it('не перезаписує власний день', () => {
+    const own = { ...emptyRecorder(), days: { '2026-01-10': { avg: stat(300) } } };
+    const merged = mergeDays(own, { '2026-01-10': { avg: stat(1) }, '2024-08-01': { avg: stat(366) } });
+    expect(trendOf(merged.days, 'avg')).toEqual({
+      from: { day: '2024-08-01', v: 366 },
+      to: { day: '2026-01-10', v: 300 },
+    });
+  });
+
+  it('кілька днів поспіль ще не тенденція', () => {
+    expect(trendOf({ '2026-01-10': { avg: stat(1) }, '2026-01-12': { avg: stat(2) } }, 'avg')).toBeNull();
+  });
+});
+
+describe('незвичне для цього авто', () => {
+  const history = (...means: number[]) =>
+    Object.fromEntries(
+      means.map((v, i) => [
+        `2026-01-${String(i + 1).padStart(2, '0')}`,
+        { bal2: [v, v, v, 1, v, v] as Stat },
+      ]),
+    );
+  it('помічає різку зміну, але не звичайні коливання', () => {
+    expect(findUnusual(history(0, 0.3, -0.4, 0.2, 0.5, 1.2))).toEqual([]);
+    expect(findUnusual(history(0, 0.3, -0.4, 0.2, 0.5, 2.4))).toEqual([
+      { id: 'bal2', now: 2.4, lo: -0.4, hi: 0.5 },
+    ]);
+  });
+  it('без історії мовчить', () => expect(findUnusual(history(0, 5))).toEqual([]));
 });

@@ -6,8 +6,8 @@ import { describeDtc } from '../core/dtc';
 import { dateTime, escapeHtml } from '../core/format';
 import { mergeByTime } from '../core/merge';
 import { SENSORS, decodeRaw } from '../core/sensors';
-import { faultCard } from './faults';
-import { readRows, receiveRows, recordedSummary } from './recorder';
+import { faultCard, mergeFaultHistory } from './faults';
+import { addHistory, readRows, receiveRows, recordedSummary } from './recorder';
 import { drawTrips } from './trips';
 import { absorbGarage } from '../garage/model';
 import { updateOdometer } from '../garage/stats';
@@ -21,6 +21,10 @@ export function absorb(b: any, k = 1) {
   if (b.g) {
     absorbGarage(b.g, b.by);
     return drawSync();
+  }
+  if (b.h) {
+    addHistory(b.h.days ?? {});
+    return mergeFaultHistory(b.h.faults ?? []);
   }
   const cut = Math.max(b.cut || 0, store.get('cut', 0));
   store.set('cut', cut);
@@ -44,6 +48,8 @@ export function absorb(b: any, k = 1) {
   store.set('trips', app.trips);
   const D = store.get('dtc', null);
   if (b.dtc && b.dtc.t > cut && (!D || b.dtc.t > D.t)) {
+    const t = b.dtc.t;
+    mergeFaultHistory(b.dtc.c.map((e) => ({ c: e.c, m: 'Двигун', from: t, to: t })));
     store.set('dtc', {
       t: b.dtc.t,
       c: b.dtc.c.map((e) => ({
@@ -192,9 +198,14 @@ export function drawNative() {
   $('nS').onclick = () => native.settings();
 }
 
+/** Команду й результат читаємо підряд, інакше їх не можна порівнювати. */
+const PAIRS = ['0104', '010B', '22328A', '012C', '221152'];
+
 /** Усі відомі коди, перевірені першими. Код, на який блок мовчить, служба сама відкладає. */
 export const fullPlan = (): string[] =>
-  [...new Set([...store.get('plan', []), ...SENSORS.flatMap((s) => s.c)])].filter((c) => c !== 'ATRV');
+  [...new Set([...PAIRS, ...store.get('plan', []), ...SENSORS.flatMap((s) => s.c)])].filter(
+    (c) => c !== 'ATRV',
+  );
 
 export function initBackground() {
   if (native && native.plan) {

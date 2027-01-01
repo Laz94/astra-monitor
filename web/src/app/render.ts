@@ -1,3 +1,4 @@
+import { topAdvice } from '../features/advisor';
 import { daySeries } from '../features/recorder';
 import { drawTimeChart } from './chart';
 import { dialButton, dialSvg, type Dial } from './dial';
@@ -140,7 +141,8 @@ export function render(force?: boolean) {
             soot: 'фільтр DPF',
           })[k],
       );
-    const clean = !is.length && !E;
+    const advice = E || is.length ? undefined : topAdvice();
+    const clean = !is.length && !E && !advice;
     setText(
       'vT',
       !any
@@ -149,11 +151,13 @@ export function render(force?: boolean) {
           ? 'Є помилки двигуна'
           : is.length
             ? is[0][2]
-            : due
-              ? 'Пора на ТО'
-              : 'Авто в нормі',
+            : advice
+              ? 'Є що перевірити'
+              : due
+                ? 'Пора на ТО'
+                : 'Авто в нормі',
     );
-    $('vT').className = E ? 'bad' : is[0]?.[1] || (any && due ? 'warn' : '');
+    $('vT').className = E ? 'bad' : is[0]?.[1] || advice?.level || (any && due ? 'warn' : '');
     app.verdictTarget = any && E ? 'err' : any && clean && due ? 'gar' : '';
     $('vS').classList.toggle('go', !!app.verdictTarget);
     setText(
@@ -171,18 +175,20 @@ export function render(force?: boolean) {
                 .join(', ') +
               (due > 3 ? ' і ще ' + (due - 3) : '') +
               '. Відкрити план'
-            : is.length > 1
-              ? 'Ще: ' +
-                is
-                  .slice(1)
-                  .map((x) => lowerFirst(x[0].n) + ', ' + lowerFirst(x[2]))
-                  .join('; ') +
-                '.'
-              : is.length
-                ? is[0][0].n + '. Натисни на показник, щоб прочитати пояснення.'
-                : okN.length
-                  ? 'Без зауважень: ' + okN.join(', ') + '.'
-                  : '',
+            : advice
+              ? advice.title + '. Пояснення нижче.'
+              : is.length > 1
+                ? 'Ще: ' +
+                  is
+                    .slice(1)
+                    .map((x) => lowerFirst(x[0].n) + ', ' + lowerFirst(x[2]))
+                    .join('; ') +
+                  '.'
+                : is.length
+                  ? is[0][0].n + '. Натисни на показник, щоб прочитати пояснення.'
+                  : okN.length
+                    ? 'Без зауважень: ' + okN.join(', ') + '.'
+                    : '',
     );
     patchHtml($('dials'), homeDials());
     patchHtml(

@@ -6,6 +6,7 @@ import { render } from '../app/render';
 import { app, cfg, newTrip, putValue, store } from '../app/state';
 import { escapeHtml } from '../core/format';
 import { SENSORS } from '../core/sensors';
+import { finishLog } from '../features/logger';
 import { drawAdapter } from '../features/tools';
 import { endTrip } from '../features/trips';
 import { askPid, parseFrames } from './protocol';
@@ -178,7 +179,7 @@ export async function openSession(kind: string, quiet: boolean) {
     app.trip = newTrip();
     app.lastDistance = null;
     app.lastSootAt = 0;
-    app.recording = null;
+    finishLog();
     app.faults = null;
     $('errs').innerHTML = '';
     $('clr').hidden = true;
@@ -228,6 +229,7 @@ export function connectionLost() {
     return;
   }
   endTrip(true);
+  finishLog();
   app.mode = 'off';
   drawStatus();
   keepAwake();

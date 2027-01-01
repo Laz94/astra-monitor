@@ -181,8 +181,6 @@ export const app = {
   acceleration: null as any,
   finishedLog: null as any,
   faults: null as Fault[] | null,
-  scanResult: store.get('found', null),
-  scanning: 0,
   tab: 'car',
   dataView: 'all',
   burnsKey: 'x',

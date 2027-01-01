@@ -3,6 +3,7 @@ import { app, store, value } from '../app/state';
 import { advise, type Advice } from '../core/advisor';
 import { dateDots, escapeHtml, thousands } from '../core/format';
 import { SYMPTOMS } from '../core/symptoms';
+import { partVerdicts, unusualNow } from './recorder';
 import { allStatuses, averageConsumption, fuelSegments, oneDecimal, planItem } from '../garage/stats';
 
 const LEVEL_TEXT = { bad: 'Терміново', warn: 'Перевір', ok: 'До відома' };
@@ -19,18 +20,50 @@ export function currentAdvice(): Advice[] {
     overdue: allStatuses()
       .filter((s) => s.lv === 'bad')
       .map((s) => s.it.id ?? ''),
+    gaps: partVerdicts(),
+    unusual: unusualNow(),
     now: Date.now(),
   });
 }
 
+const PARTS = { boost: ['Турбіна', 'кПа'], egr: ['EGR', '%'], charge: ['Генератор', 'В'] };
+
+/** Найчесніша перевірка без заводських таблиць: чи робить вузол те, що просить блок. */
+function partsBlock(): string {
+  const verdicts = partVerdicts();
+  if (!verdicts.length) return '';
+  return `<h2>Чи слухаються вузли</h2><div class="grp">${verdicts
+    .map(({ id, gap, count, follows }) => {
+      const [name, unit] = PARTS[id];
+      const text = gap.toFixed(id === 'charge' ? 1 : 0).replace('.', ',');
+      return `<div class="li"><span>${name}<small>Від команди відрізняється на ${text} ${unit}, вимірів ${count}</small></span><b class="sm ${follows ? 'mut' : 'warn'}">${follows ? 'Слухається' : 'Відстає'}</b></div>`;
+    })
+    .join('')}</div>`;
+}
+
 const adviceCard = (a: Advice) =>
   `<details class="advice ${a.level}"><summary><span><small class="${a.level}">${LEVEL_TEXT[a.level]}</small>${escapeHtml(a.title)}</span></summary><p>${escapeHtml(a.why)}</p><ol class="steps">${a.steps.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ol></details>`;
+
+let latest: Advice[] = [];
+/** Найважливіше з останньої перевірки: для заголовка на першому екрані. */
+export const topAdvice = (): Advice | undefined => latest.find((a) => a.id !== 'air-filter'); // про ТО заголовок каже сам і веде в план
+
+/** Діагноз на першому екрані: з'являється сам, щойно щось не так. */
+export function drawDiagnosis(): void {
+  const found = (latest = currentAdvice().filter((a) => a.level !== 'ok'));
+  $('dgH').hidden = !found.length;
+  const key = JSON.stringify(found);
+  if ($('dgL').dataset.key === key) return;
+  $('dgL').dataset.key = key;
+  $('dgL').innerHTML = found.map(adviceCard).join('');
+}
 
 export function openAdvisor(): void {
   const advice = currentAdvice();
   openSheet(`<div class="row"><h1>Порадник</h1><button class="btn" data-x>Закрити</button></div>
     <p class="mut sm">Працює без інтернету: зіставляє показники, помилки, поїздки й план ТО. Це підказка, а не діагноз.</p>
     ${advice.length ? `<div class="grp">${advice.map(adviceCard).join('')}</div>` : '<div class="panel"><b class="ok">За даними програми зауважень немає</b><p class="mut sm" style="margin-bottom:0">Якщо щось турбує, вибери симптом нижче.</p></div>'}
+    ${partsBlock()}
     <h2>Що відбувається?</h2>
     <div class="gck">${SYMPTOMS.map((s) => `<button class="chipb" data-symptom="${s.id}">${s.name}</button>`).join('')}</div>
     <button class="btn w" id="adC" style="margin-top:22px">Запитати Claude, якщо є інтернет</button>`);
