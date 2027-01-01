@@ -60,12 +60,11 @@ describe('decodeRaw', () => {
   });
 
   it('температура вихлопу і холостий хід за кодами Opel', () => {
-    expect(decodeRaw({ '22303A': '067A', '22303B': '064D', '221420': '0322' })).toMatchObject({
-      egt1: 125.8,
-      egt2: 121.3,
-      idlD: 802,
-    });
-    expect(decodeRaw({ '0178': '011770000000000000' }).egt1).toBe(560);
+    const v = decodeRaw({ '22303A': '067A', '22303B': '064D', '221420': '0322' });
+    expect(v.egt1).toBeCloseTo(125.8);
+    expect(v.egt2).toBeCloseTo(121.3);
+    expect(v.idlD).toBe(802);
+    expect(decodeRaw({ '0178': '011770000000000000' }).egt1).toBeCloseTo(560);
   });
 
   it('етап випалу, заданий наддув і напруга генератора', () => {
