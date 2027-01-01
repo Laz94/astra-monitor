@@ -1,6 +1,6 @@
 import { $, toast } from '../app/dom';
 import { native } from '../app/platform';
-import { app, cfg, formatValue, lastSummary, store, value } from '../app/state';
+import { app, cfg, formatValue, isBurning, lastSummary, store, value } from '../app/state';
 import { sensorById } from '../core/sensors';
 
 export function beep() {
@@ -67,7 +67,7 @@ export function watch() {
   if (value('cool') > 108) {
     k = 'hot';
     m = 'Перегрів двигуна: ' + Math.round(value('cool')) + ' °C. Зупинись безпечно й заглуши.';
-  } else if (value('regen') === 1) {
+  } else if (isBurning()) {
     k = 'reg';
     m = 'Йде регенерація DPF. Не глуши двигун, їдь рівно.';
   } else if (app.mode === 'on' && value('rpm') > 400 && value('volt') < 12.2) {

@@ -32,6 +32,9 @@ export const cfg = Object.assign(
 
 export const saveCfg = () => store.set('cfg', cfg);
 
+/** Чи йде випал. Без коду етапу покладаємось на запит блока: точніше такі авто не скажуть. */
+export const isBurning = () => (value('rgS') ?? value('regen') ?? 0) > 0;
+
 export const hasSensor = (s: Sensor) => app.values[s.id] || app.chosenPids[s.id];
 
 export const storedFaultCount = () => (app.mode === 'demo' ? 0 : (store.get('dtc', null)?.c || []).length);
@@ -58,7 +61,7 @@ export const formatValue = (s: Sensor, v: number | null | undefined): string =>
     ? '—'
     : s.id === 'regen'
       ? v
-        ? 'Йде'
+        ? 'Потрібна'
         : 'Ні'
       : v.toLocaleString('uk-UA', {
           minimumFractionDigits: s.d,

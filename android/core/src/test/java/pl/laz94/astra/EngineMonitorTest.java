@@ -122,6 +122,13 @@ public class EngineMonitorTest {
   }
 
   @Test(timeout = 20000)
+  public void seesRegenerationWithoutExhaustSensors() throws IOException {
+    car.hasStage = true;
+    drive(() -> car.burning = true, this::engineOff);
+    assertTrue(phone.notified("Йде регенерація"));
+  }
+
+  @Test(timeout = 20000)
   public void warnsWhenRegenerationIsInterrupted() throws IOException {
     drive(() -> car.burning = true, this::engineOff);
     assertTrue(phone.notified("Регенерацію DPF перервано"));

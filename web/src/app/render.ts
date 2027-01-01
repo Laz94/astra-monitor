@@ -6,7 +6,17 @@ import { $, openSheet, patchHtml, setText, statusColor } from './dom';
 import { SENSOR_ICON, icon } from './icons';
 import { isViewer } from './platform';
 import { navigate } from './router';
-import { app, assess, cfg, formatValue, hasSensor, saveCfg, storedFaultCount, value } from './state';
+import {
+  app,
+  assess,
+  cfg,
+  formatValue,
+  hasSensor,
+  isBurning,
+  saveCfg,
+  storedFaultCount,
+  value,
+} from './state';
 import { escapeHtml } from '../core/format';
 import { GROUP_ICON, SENSORS, sensorById } from '../core/sensors';
 import { drawLogger } from '../features/logger';
@@ -208,10 +218,10 @@ export function render(force?: boolean) {
         ? app.mode === 'on'
           ? 'Авто не віддало сажу. Запусти перевірку кодів у «Ще».'
           : 'Немає даних.'
-        : value('regen') === 1
+        : isBurning()
           ? 'Йде регенерація. Не глуши двигун.'
           : '';
-    if (a > 50 && d != null && v != null && value('regen') !== 1) {
+    if (a > 50 && d != null && v != null && !isBurning()) {
       m +=
         a > d
           ? `До наступного випалу орієнтовно ${Math.round((a - d) / 10) * 10} км.`
