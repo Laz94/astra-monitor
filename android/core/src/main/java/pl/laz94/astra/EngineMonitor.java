@@ -368,7 +368,8 @@ public class EngineMonitor extends ElmClient {
       StringBuilder t = new StringBuilder();
       int[] soot = read("22336A"),
         km = read("223039"),
-        st = read("2220FA"),
+        st = read("2220FA"), // потрібна
+        stage = read("2220F2"), // йде, етап 1–4
         c = read("0105"),
         v = read("0142"),
         o = read("015C");
@@ -388,7 +389,8 @@ public class EngineMonitor extends ElmClient {
       );
 
       // регенерація
-      boolean want = st != null && (st[0] & 1) == 1,
+      boolean burns = stage != null && stage[0] >= 1 && stage[0] <= 4,
+        want = burns || (st != null && (st[0] & 1) == 1),
         done = false;
       if (km != null && km.length > 1) {
         int d = w(km, 0);
@@ -410,10 +412,10 @@ public class EngineMonitor extends ElmClient {
         reg = 0;
       } else if (want) {
         int e = 0;
-        int[] x = ask("0178");
+        int[] x = burns ? null : ask("0178");
         if (x != null) for (int i = 0; i < 4; i++) if (((x[0] >> i) & 1) == 1 && x.length > i * 2 + 2) e =
           Math.max(e, w(x, i * 2 + 1) / 10 - 40);
-        if (e > 480 && reg < 2) {
+        if ((burns || e > 480) && reg < 2) {
           reg = 2;
           out.event("regen", "Йде регенерація DPF", "Не глуши двигун, їдь рівно ще 10–20 хвилин.", true);
         } else if (reg == 0) {

@@ -16,6 +16,7 @@ final class VirtualCar {
   /** Витрата з блока, л/год. -1: блок її не дає */
   volatile double fuelRate = -1;
   volatile boolean hasAirMeter, burning, unplugged, asleep;
+  volatile boolean hasStage;
   volatile String stored = "4300",
     waiting = "4700";
   final Set<String> commands = Collections.synchronizedSet(new TreeSet<>());
@@ -81,6 +82,7 @@ final class VirtualCar {
       case "015C":
         return "415C90";
       case "0178":
+        if (hasStage) return null; // як Astra J 1.6: температур вихлопу не віддає
         return burning ? "417801170C" : "4178010C80"; // 550 °C або 280 °C перед фільтром
       case "0101":
         return stored.equals("4300") ? "410100000000" : "410181000000";
@@ -94,6 +96,8 @@ final class VirtualCar {
         return String.format("623039%04X", sinceBurn);
       case "2220FA":
         return burning ? "6220FA01" : "6220FA00";
+      case "2220F2":
+        return hasStage ? (burning ? "6220F202" : "6220F200") : null;
       default:
         return null;
     }
